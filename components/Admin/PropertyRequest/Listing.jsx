@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Spinner } from "@heroui/react";
 import { FiCheck, FiEdit3, FiSearch, FiX } from "react-icons/fi";
 import { FaRegImage } from "react-icons/fa";
@@ -18,6 +18,7 @@ import {
     rejectPropertyRequest,
     requestPropertyChanges,
 } from "../../../utils/adminFetchApi";
+import useApprovalCounts, { refreshApprovalCounts } from "../../../utils/approvalCounts";
 
 const TABS = [
     { key: "pending", label: "Pending" },
@@ -78,6 +79,22 @@ export default function Listing() {
     const [loading, setLoading] = useState(true);
     const [reloadKey, setReloadKey] = useState(0);
 
+    // New request / review elsewhere (sidebar count changed): reload the list quietly, no loader
+    const pendingCount = useApprovalCounts()?.property_requests;
+    const lastPendingRef = useRef(pendingCount);
+    const quietReloadRef = useRef(false);
+
+    useEffect(() => {
+        if (pendingCount == null) return;
+
+        if (lastPendingRef.current != null && pendingCount !== lastPendingRef.current) {
+            quietReloadRef.current = true;
+            setReloadKey((key) => key + 1);
+        }
+
+        lastPendingRef.current = pendingCount;
+    }, [pendingCount]);
+
     const [search, setSearch] = useState("");
     const [pageIndex, setPageIndex] = useState(0);
     const [pageSize, setPageSize] = useState(12);
@@ -92,7 +109,9 @@ export default function Listing() {
         let cancelled = false;
 
         const load = async () => {
-            setLoading(true);
+            // Quiet reload keeps the cards on screen
+            if (!quietReloadRef.current) setLoading(true);
+            quietReloadRef.current = false;
 
             try {
                 const res = await getPropertyRequests(status);
@@ -190,6 +209,7 @@ export default function Listing() {
             setAction(null);
             // Moves to another tab: reload list + counts
             setReloadKey((key) => key + 1);
+            refreshApprovalCounts();
         } catch (error) {
             showToast(error?.message || "Something went wrong.", "error");
         } finally {

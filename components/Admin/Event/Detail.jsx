@@ -309,6 +309,27 @@ export default function Detail() {
                         </div>
 
                         <div className="rounded-lg border border-gray-200 bg-white p-4">
+                            <h3 className="mb-2 text-sm font-semibold text-[#283A86]">Shown On</h3>
+                            {event.property ? (
+                                <p className="mb-0 text-sm text-gray-700">
+                                    Property page:{" "}
+                                    <span className="font-semibold">
+                                        {event.property.property_id ? `${event.property.property_id} - ` : ""}
+                                        {event.property.title}
+                                    </span>
+                                </p>
+                            ) : event.agent ? (
+                                <p className="mb-0 text-sm text-gray-700">
+                                    All properties of{" "}
+                                    <span className="font-semibold">{event.agent.name || event.agent.email}</span>
+                                    <span className="capitalize"> ({event.agent.role})</span>
+                                </p>
+                            ) : (
+                                <p className="mb-0 text-sm text-gray-500">Events page only</p>
+                            )}
+                        </div>
+
+                        <div className="rounded-lg border border-gray-200 bg-white p-4">
                             <h3 className="mb-3 text-sm font-semibold text-[#283A86]">Brochure / Invitation</h3>
                             {event.brochure ? (
                                 <a

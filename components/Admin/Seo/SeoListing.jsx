@@ -26,13 +26,13 @@ const STATUS_FILTERS = [
 ];
 
 const sizePerPageList = [
-    { text: "10", value: 10 },
-    { text: "25", value: 25 },
+    { text: "20", value: 20 },
     { text: "50", value: 50 },
+    { text: "100", value: 100 },
 ];
 
 const inputClass =
-    "mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-[#1A1F36] outline-none transition focus:border-[#E87722] focus:ring-2 focus:ring-orange-100";
+    "mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-[#1A1F36] outline-none transition focus:border-[#E87722] focus:ring-2 focus:ring-orange-100";
 
 const labelClass = "block text-sm font-medium text-[#283A86]";
 
@@ -50,7 +50,7 @@ export default function SeoListing({ type }) {
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
     const [pageIndex, setPageIndex] = useState(0);
-    const [pageSize, setPageSize] = useState(10);
+    const [pageSize, setPageSize] = useState(20);
 
     // Item being edited + its form values
     const [editing, setEditing] = useState(null);
@@ -129,7 +129,9 @@ export default function SeoListing({ type }) {
         setSaving(true);
 
         try {
-            const res = await saveSeoItem(type, editing.id, form);
+            // URL slug is read-only here: only the SEO text is sent
+            const { slug, ...seoFields } = form;
+            const res = await saveSeoItem(type, editing.id, seoFields);
 
             setItems((current) => current.map((item) => (item.id === editing.id ? res.data.item : item)));
             showToast(res.message);
@@ -310,6 +312,7 @@ export default function SeoListing({ type }) {
                         seo={buildSeo({ ...editing, ...form })}
                         urlPath={urlPath}
                         savedSlug={editing.slug}
+                        slugReadOnly
                         inputClass={inputClass}
                         labelClass={labelClass}
                     />

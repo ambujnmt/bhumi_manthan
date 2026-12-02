@@ -5,6 +5,7 @@ import { FaBed, FaBath, FaCar } from "react-icons/fa";
 import FloorLocation from './FloorLocation';
 import PropertyImageSlider from './PropertyImageSlider';
 import SimilarProperties from './SimilarProperties';
+import PropertyEvents from './PropertyEvents';
 import PropertySideForm from './PropertySideForm';
 import AgentCard from './AgentCard';
 import PropertySpecs, { priceInfo } from './PropertySpecs';
@@ -45,7 +46,7 @@ function PropertyIdBadge({ id }) {
     );
 }
 
-export default function PropertyDetails({ clientSeo = false }) {
+export default function PropertyDetails({ clientSeo = false, onEvents }) {
     const params = useParams();
     const id = params?.id;
     const router = useRouter();
@@ -53,6 +54,12 @@ export default function PropertyDetails({ clientSeo = false }) {
 
     const [property, setProperty] = useState(null);
     const [similarProperties, setSimilarProperties] = useState([]);
+    const [events, setEvents] = useState([]);
+
+    // Page header shows the LIVE bar from these events
+    useEffect(() => {
+        onEvents?.(events);
+    }, [events, onEvents]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
@@ -65,12 +72,15 @@ export default function PropertyDetails({ clientSeo = false }) {
             try {
                 setLoading(true);
                 setError("");
+                // Old property's events (LIVE bar) go away while the new one loads
+                setEvents([]);
 
                 const data = await getPropertyDetails(id);
 
                 if (!cancelled) {
                     setProperty(data.property);
                     setSimilarProperties(data.similar_properties || []);
+                    setEvents(data.events || []);
                 }
             } catch (err) {
                 if (!cancelled) {
@@ -498,6 +508,8 @@ export default function PropertyDetails({ clientSeo = false }) {
                                         </button>
                                     </div>
                                 </div> */}
+
+                                <PropertyEvents events={events} />
 
                                 <SimilarProperties properties={similarProperties} />
 

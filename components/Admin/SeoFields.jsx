@@ -15,6 +15,7 @@ export default function SeoFields({
     seo,
     urlPath,
     savedSlug = "",
+    slugReadOnly = false, // SEO pages: URL is shown, not changed (old links keep working)
     titlePlaceholder = "",
     keywordsPlaceholder = "",
     inputClass,
@@ -41,17 +42,17 @@ export default function SeoFields({
     };
 
     return (
-        <section className="mb-8">
+        <section className="mb-6">
             <h3 className="mb-2 border-b border-gray-100 pb-3 text-base font-bold text-[#001737]">
                 SEO Settings
             </h3>
 
-            <p className="mb-5 text-sm text-[#62748E]">
+            <p className="mb-3 text-sm text-[#62748E]">
                 Optional. Controls how this page appears on Google. Empty fields are filled automatically.
             </p>
 
-            <div className="grid grid-cols-1 gap-x-5 gap-y-5 lg:grid-cols-2">
-                <div className="flex flex-col gap-5">
+            <div className="grid grid-cols-1 gap-x-5 gap-y-3 lg:grid-cols-2">
+                <div className="flex flex-col gap-3">
                     <div>
                         <label htmlFor="slug" className={labelClass}>URL Slug</label>
                         <input
@@ -62,11 +63,18 @@ export default function SeoFields({
                             value={values.slug}
                             onChange={handleSlugChange}
                             onBlur={handleSlugBlur}
+                            readOnly={slugReadOnly}
+                            aria-readonly={slugReadOnly || undefined}
                             placeholder={slugify(values.title) || "page-url"}
-                            className={inputClass}
+                            className={`${inputClass} ${slugReadOnly ? "cursor-not-allowed bg-gray-50 text-[#62748E] focus:border-gray-300 focus:ring-0" : ""}`}
                         />
+                        {slugReadOnly && (
+                            <p className="mb-0 mt-1 text-xs text-[#62748E]">
+                                The URL can only be changed from the property / blog form.
+                            </p>
+                        )}
                         {savedSlug && slugify(values.slug) !== savedSlug && (
-                            <p className="mt-1.5 text-xs text-amber-700">
+                            <p className="mb-0 mt-1 text-xs text-amber-700">
                                 Old links to this page will stop working after you save a new URL.
                             </p>
                         )}
@@ -124,9 +132,9 @@ export default function SeoFields({
                 <div>
                     <span className={labelClass}>Search Preview</span>
                     <div className="mt-1.5 rounded-lg border border-gray-200 bg-white p-4">
-                        <p className="truncate text-xs text-[#62748E]">{urlPath}{slug}</p>
-                        <p className="mt-1 line-clamp-2 break-words text-lg leading-snug text-[#1a0dab]">{seo.title}</p>
-                        <p className="mt-1 line-clamp-3 break-words text-sm text-[#4d5156]">
+                        <p className="mb-0 truncate text-xs text-[#62748E]">{urlPath}{slug}</p>
+                        <p className="mb-0 mt-1 line-clamp-2 break-words text-lg leading-snug text-[#1a0dab]">{seo.title}</p>
+                        <p className="mb-0 mt-1 line-clamp-3 break-words text-sm text-[#4d5156]">
                             {seo.description || "Add a description to see it here."}
                         </p>
                     </div>

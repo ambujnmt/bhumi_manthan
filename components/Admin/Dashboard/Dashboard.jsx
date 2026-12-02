@@ -681,7 +681,8 @@ export default function Dashboard() {
         {/* ============================================================
             RECENT ENQUIRIES
         ============================================================ */}
-        <div className={cardClass}>
+        {/* Same height as Recent Properties: rows share the card height (no empty space at the bottom) */}
+        <div className={`${cardClass} flex flex-col`}>
 
           <div className="flex items-start justify-between">
 
@@ -708,7 +709,7 @@ export default function Dashboard() {
             </NextLink>
           </div>
 
-          <div className="mt-3">
+          <div className="mt-4 flex flex-1 flex-col gap-2.5">
 
             {!ready ? (
               <div className="space-y-2.5">
@@ -718,11 +719,11 @@ export default function Dashboard() {
               data.recent_enquiries.map((enquiry) => (
                 <div
                   key={enquiry.id}
-                  className="flex items-center gap-3 border-b border-gray-50 py-2.5 last:border-0"
+                  className="flex min-h-[64px] flex-1 items-center gap-3 rounded-xl border border-gray-100 px-3 py-2.5 transition hover:border-orange-200 hover:bg-orange-50/40"
                 >
 
                   {/* First letter avatar */}
-                  <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-orange-100 text-sm font-bold uppercase text-[#E87722]">
+                  <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-orange-100 text-base font-bold uppercase text-[#E87722]">
                     {(enquiry.name || enquiry.email || "?").trim().charAt(0)}
                   </div>
 
@@ -730,7 +731,7 @@ export default function Dashboard() {
 
                     <div className="flex items-center justify-between gap-2">
 
-                      <p className="truncate text-sm font-semibold text-gray-700">
+                      <p className="mb-0 truncate text-sm font-semibold text-[#1A1F36]">
                         {enquiry.name || "-"}
                       </p>
 
@@ -745,11 +746,11 @@ export default function Dashboard() {
                       </span>
                     </div>
 
-                    <p className="truncate text-[11px] leading-4 text-gray-400">
+                    <p className="mb-0 mt-0.5 truncate text-xs text-[#62748E]">
                       {enquiry.property?.title || enquiry.property_title || enquiry.project_title || "General enquiry"}
                     </p>
 
-                    <p className="text-[10px] text-gray-400">
+                    <p className="mb-0 mt-0.5 text-[11px] text-gray-400">
                       {[enquiry.phone, formatDate(enquiry.created_at)].filter(Boolean).join(" · ")}
                     </p>
                   </div>
@@ -763,7 +764,7 @@ export default function Dashboard() {
                 </div>
               ))
             ) : (
-              <p className="py-10 text-center text-sm text-gray-400">
+              <p className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-gray-200 py-10 text-center text-sm text-gray-400">
                 No enquiries yet
               </p>
             )}

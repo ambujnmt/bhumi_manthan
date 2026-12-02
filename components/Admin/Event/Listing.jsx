@@ -8,6 +8,7 @@ import { FaRegTrashCan } from "react-icons/fa6";
 import PageTitle from "../../Breadcrumb/PageTitle";
 import { actionButtonClass } from "../actionButtonClass";
 import AddedBy from "../AddedBy";
+import ApprovalBadge from "../PropertyManagement/ApprovalBadge";
 import { useAdminPermission } from "../../../utils/adminPermissions";
 import { getAdminEvents, deleteAdminEvent } from "../../../utils/fetchApi";
 import { showToast } from "../../../store/toast";
@@ -246,15 +247,15 @@ export default function Listing() {
                                     )}
                                 </div>
 
-                                <div className="flex flex-1 flex-col px-3 py-3">
+                                <div className="flex flex-1 flex-col px-3 pt-2.5 pb-2">
                                     {event.event_type_label && (
-                                        <span className="mb-1.5 inline-block max-w-full self-start truncate rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-[#E87722]">
+                                        <span className="mb-1 inline-block max-w-full self-start truncate rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-[#E87722]">
                                             {event.event_type_label}
                                         </span>
                                     )}
 
                                     <h3
-                                        className="break-words text-[14px] font-semibold leading-snug text-[#1A1F36]"
+                                        className="mb-0 break-words text-[14px] font-semibold leading-snug text-[#1A1F36]"
                                         style={{
                                             display: "-webkit-box",
                                             WebkitLineClamp: 2,
@@ -267,30 +268,54 @@ export default function Listing() {
                                     </h3>
 
                                     {event.organizer_name && (
-                                        <p className="mt-1 truncate text-xs text-[#62748E]" title={event.organizer_name}>
+                                        <p className="mb-0 mt-1 truncate text-xs text-[#62748E]" title={event.organizer_name}>
                                             By {event.organizer_name}
                                         </p>
                                     )}
 
+                                    {/* Admin approval (seller / broker events) */}
+                                    {event.approval_status && event.approval_status !== "approved" && (
+                                        <div className="mt-1.5">
+                                            <ApprovalBadge status={event.approval_status} />
+                                            {event.approval_note && (
+                                                <p className="mb-0 mt-1 line-clamp-2 rounded bg-gray-50 px-2 py-1 text-[11px] text-[#1A1F36]" title={event.approval_note}>
+                                                    <span className="font-semibold">Admin note: </span>
+                                                    {event.approval_note}
+                                                </p>
+                                            )}
+                                            {["rejected", "changes_requested"].includes(event.approval_status) && (
+                                                <p className="mb-0 mt-0.5 text-[10px] text-[#62748E]">Update the event to resubmit it for approval.</p>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {(event.property || event.agent) && (
+                                        <p className="mb-0 mt-1 truncate text-[11px] font-medium text-[#E87722]">
+                                            {event.property
+                                                ? `On property: ${event.property.property_id || event.property.title}`
+                                                : `On all properties of ${event.agent.name || event.agent.email}`}
+                                        </p>
+                                    )}
+
                                     {/* Date & time */}
-                                    <div className="mt-2 flex items-start gap-2 text-xs">
+                                    <div className="mt-1.5 flex items-start gap-2 text-xs">
                                         <FaRegCalendarAlt className="mt-0.5 shrink-0 text-[#E87722]" />
                                         <div className="min-w-0">
-                                            <p className="text-[#1A1F36]">{formatEventDateRange(event) || "-"}</p>
-                                            <p className="mt-0.5 text-[#62748E]">
+                                            <p className="mb-0 text-[#1A1F36]">{formatEventDateRange(event) || "-"}</p>
+                                            <p className="mb-0 mt-0.5 text-[#62748E]">
                                                 {formatEventTime(event.start_time)} - {formatEventTime(event.end_time)}
                                             </p>
                                         </div>
                                     </div>
 
                                     {/* Venue */}
-                                    <div className="mt-1.5 flex items-start gap-2 text-xs">
+                                    <div className="mt-1 flex items-start gap-2 text-xs">
                                         <FaMapMarkerAlt className="mt-0.5 shrink-0 text-[#E87722]" />
                                         <div className="min-w-0">
-                                            <p className="truncate text-[#1A1F36]" title={event.location || ""}>
+                                            <p className="mb-0 truncate text-[#1A1F36]" title={event.location || ""}>
                                                 {event.location || "-"}
                                             </p>
-                                            <p className="mt-0.5 text-[#62748E]">{eventCityState(event) || "-"}</p>
+                                            <p className="mb-0 mt-0.5 text-[#62748E]">{eventCityState(event) || "-"}</p>
                                         </div>
                                     </div>
                                 </div>

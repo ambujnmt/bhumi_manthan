@@ -14,7 +14,7 @@ import { useRouter } from "next/router";
 import useSiteLogo from "../../../utils/useSiteLogo";
 import { adminHomePath, hasAdminAccess } from "../../../utils/adminPermissions";
 import { SEARCH_PATH, findTab, useSearchOptions } from "../../../utils/useSearchFilters";
-import useLiveEvents from "../../../utils/useLiveEvents";
+import useNow from "../../../utils/useNow";
 import UserAvatar from "../../Common/UserAvatar";
 import { openLoginPopup } from "../../../utils/loginPopup";
 import dynamic from "next/dynamic";
@@ -22,7 +22,7 @@ import dynamic from "next/dynamic";
 // Loaded only when "Register" is clicked (sign-up form uses MUI)
 const RegisterModal = dynamic(() => import("../../Common/RegisterModal"), { ssr: false });
 import LiveBadge from "../../Common/LiveBadge";
-import { formatEventTime } from "../../Innerpages/Events/eventUtils";
+import { formatEventTime, isEventLive } from "../../Innerpages/Events/eventUtils";
 import { PROJECT_CITIES, PROJECT_DEVELOPERS, PROJECT_STAGES, PROJECTS_PATH, projectsHref } from "../../../utils/projectFilters";
 
 // Search page link with filters: searchHref({ type: "rental", furnishing: "furnished" })
@@ -85,18 +85,21 @@ function CategoryLinks({ tab, mobile = false, onClick }) {
   );
 }
 
-export default function Header() {
+export default function Header({ events = [] }) {
   const router = useRouter();
   const siteLogo = useSiteLogo();
 
   // Buy / Rent / Commercial menus = property category groups (search options)
   const searchOptions = useSearchOptions();
 
-  // Event started and not ended -> red blinking LIVE in header (links to that event)
-  const liveEvents = useLiveEvents();
+  // LIVE bar above the header: only on the property detail page, for that property's events
+  // (events = linked to the property or its seller / broker). Other pages pass none -> no bar.
+  // Rechecked every 30 sec so the bar shows / hides on time.
+  const now = useNow(30000);
+  const liveEvents = now ? events.filter((event) => isEventLive(event, now)) : [];
   const liveHref = liveEvents.length === 1
     ? `/web/events/${liveEvents[0].slug || liveEvents[0].id}`
-    : "/web/events";
+    : "#property-events";
   const liveTitle = liveEvents.length === 1
     ? `Live now: ${liveEvents[0].title}`
     : `${liveEvents.length} events live now`;

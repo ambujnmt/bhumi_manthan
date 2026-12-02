@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Button, Link } from '@heroui/react';
 import { usePathname } from 'next/navigation';
 import { useRouter } from 'next/router';
@@ -13,12 +13,15 @@ import { FiMail } from "react-icons/fi";
 import { useUser } from "../../../../context/UserContext";
 import { hasAdminAccess, hasPermission, isSeoOnly, PANEL_URL_PREFIX } from "../../../../utils/adminPermissions";
 import { subscribeChatUnread } from "../../../../utils/firebaseChat";
+import useApprovalCounts from "../../../../utils/approvalCounts";
 import Tmodal from "../../../Tmodal/Tmodal";
 import UserAvatar from "../../../Common/UserAvatar";
 
 // Menu scroll position: every admin page mounts its own SideMenu,
 // so keep it between pages (menu does not jump back to top on click)
 let savedMenuScroll = 0;
+// Last unread chat count: a new page's sidebar starts from it, not 0 (no blink)
+let savedChatUnread = 0;
 
 /**
  * One sidebar section (Main, Properties & Projects, Users ...).
@@ -62,7 +65,8 @@ export default function SideMenu({
   const hoverTimeoutRef = useRef(null);
   const menuScrollRef = useRef(null);
 
-  useEffect(() => {
+  // Before the browser paints: menu does not show at the top first and then jump
+  useLayoutEffect(() => {
     if (menuScrollRef.current) menuScrollRef.current.scrollTop = savedMenuScroll;
   }, []);
 
@@ -92,17 +96,38 @@ export default function SideMenu({
 
   // Unread chat messages (Messages box + Chat menu badge)
   const canChat = hasAdminAccess(user) && !isSeoOnly(user);
-  const [chatUnread, setChatUnread] = useState(0);
+  const [chatUnread, setChatUnread] = useState(savedChatUnread);
 
   useEffect(() => {
     if (!canChat) return;
 
     // Live from Firestore
-    return subscribeChatUnread(setChatUnread);
+    return subscribeChatUnread((count) => {
+      savedChatUnread = count;
+      setChatUnread(count);
+    });
   }, [canChat]);
 
   // Messages box shows only unread chat messages
   const unreadTotal = canChat ? chatUnread : 0;
+
+  // Pending approval counts (Property Requests / Project Requests badges)
+  const canSeeRequests = can('property_requests.view') || can('project_requests.view') || can('event_requests.view') || can('blog_requests.view');
+  // Shared across pages + sessionStorage: badge keeps its number on page change / reload (no blink)
+  const approvalCounts = useApprovalCounts(canSeeRequests);
+
+  // Count pill next to a menu label (dot when the sidebar is collapsed)
+  const renderCountBadge = (count) => {
+    if (!count) return null;
+
+    return isCollapsed ? (
+      <span className="absolute right-2 top-1 h-2.5 w-2.5 rounded-full bg-[#E87722] ring-2 ring-white" />
+    ) : (
+      <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#E87722] px-1.5 text-[10px] font-bold text-white">
+        {count > 99 ? '99+' : count}
+      </span>
+    );
+  };
 
   /*
   |--------------------------------------------------------------------------
@@ -186,12 +211,15 @@ export default function SideMenu({
   const isPropertyCategoryActive = isActive('/admin/propertyCategory');
   const isPropertyBadgeActive = isActive('/admin/propertyBadge');
   const isPropertyRequestActive = isActive('/admin/propertyRequest');
+  const isProjectRequestActive = isActive('/admin/projectRequest');
   const isReviewActive = isActive('/admin/review');
   // '/admin/lead' must not also match '/admin/leadRevenue'
   const isLeadActive = pathname === '/admin/lead' || pathname?.startsWith('/admin/lead/');
   // const isLeadRevenueActive = isActive('/admin/leadRevenue');
   const isProjectActive = isActive('/admin/project');
-  const isBlogActive = isActive('/admin/blog');  const isLocationActive = isActive('/admin/location');
+  const isBlogActive = isActive('/admin/blog');
+  const isBlogRequestActive = isActive('/admin/blogRequest');
+  const isLocationActive = isActive('/admin/location');
   const isSettingsActive = isActive('/admin/settings');
   const isBannerActive = isActive('/admin/banner');
   const isYoutuberVideoActive = isActive('/admin/youtuberVideo');
@@ -202,6 +230,7 @@ export default function SideMenu({
   const isChatActive = isActive('/admin/chat');
   const isRoleActive = isActive('/admin/role');
   const isEventActive = isActive('/admin/event');
+  const isEventRequestActive = isActive('/admin/eventRequest');
   const isPlanActive = isActive('/admin/plan');
   const isPlanOrderActive = isActive('/admin/planOrder');
   /*
@@ -717,8 +746,10 @@ export default function SideMenu({
                 )}
               </div>
 
+              {renderCountBadge(approvalCounts.property_requests)}
+
               {!isCollapsed && isPropertyRequestActive && (
-                <span className="h-5 w-1 rounded-full bg-[#E87722]" />
+                <span className="ml-2 h-5 w-1 rounded-full bg-[#E87722]" />
               )}
             </Link>
           )}
@@ -778,6 +809,67 @@ export default function SideMenu({
 
               {!isCollapsed && isProjectActive && (
                 <span className="h-5 w-1 rounded-full bg-[#E87722]" />
+              )}
+            </Link>
+          )}
+
+          {/* project requests (seller / broker projects waiting for approval) */}
+          {can('project_requests.view') && (
+            <Link
+              href="/admin/projectRequest/requestList"
+              onClick={toggleMenu}
+              className={`
+        group
+        relative
+        mb-0.5
+        flex
+        w-full
+        cursor-pointer
+        items-center
+        rounded-lg
+        px-2.5
+        py-2
+        transition-all
+        duration-200
+        ${isProjectRequestActive
+                  ? 'bg-orange-50 text-[#E87722]'
+                  : 'text-[#1A1F36] hover:bg-orange-50 hover:text-[#E87722]'
+                }
+        ${isCollapsed ? 'justify-center' : 'justify-between'}
+      `}
+            >
+              <div
+                className={`
+          flex
+          items-center
+          ${isCollapsed ? 'justify-center' : 'gap-3'}
+        `}
+              >
+                <FaClipboardList
+                  className={`
+            h-[18px]
+            w-[18px]
+            flex-shrink-0
+            transition-colors
+            duration-200
+            ${isProjectRequestActive
+                      ? 'text-[#E87722]'
+                      : 'text-[#62748E] group-hover:text-[#E87722]'
+                    }
+          `}
+                />
+
+                {!isCollapsed && (
+                  <span className="text-[13px] font-semibold">
+                    Project Requests
+                  </span>
+                )}
+              </div>
+
+              {renderCountBadge(approvalCounts.project_requests)}
+
+              {!isCollapsed && isProjectRequestActive && (
+                <span className="ml-2 h-5 w-1 rounded-full bg-[#E87722]" />
               )}
             </Link>
           )}
@@ -1356,6 +1448,67 @@ export default function SideMenu({
             </Link>
           )}
 
+          {/* event requests (seller / broker events waiting for approval) */}
+          {can('event_requests.view') && (
+            <Link
+              href="/admin/eventRequest/requestList"
+              onClick={toggleMenu}
+              className={`
+      group
+      relative
+      mb-0.5
+      flex
+      w-full
+      cursor-pointer
+      items-center
+      rounded-lg
+      px-2.5
+      py-2
+      transition-all
+      duration-200
+      ${isEventRequestActive
+                  ? 'bg-orange-50 text-[#E87722]'
+                  : 'text-[#1A1F36] hover:bg-orange-50 hover:text-[#E87722]'
+                }
+      ${isCollapsed ? 'justify-center' : 'justify-between'}
+    `}
+            >
+              <div
+                className={`
+        flex
+        items-center
+        ${isCollapsed ? 'justify-center' : 'gap-3'}
+      `}
+              >
+                <FaRegCalendarCheck
+                  className={`
+          h-[18px]
+          w-[18px]
+          flex-shrink-0
+          transition-colors
+          duration-200
+          ${isEventRequestActive
+                      ? 'text-[#E87722]'
+                      : 'text-[#62748E] group-hover:text-[#E87722]'
+                    }
+        `}
+                />
+
+                {!isCollapsed && (
+                  <span className="text-[13px] font-semibold">
+                    Event Requests
+                  </span>
+                )}
+              </div>
+
+              {renderCountBadge(approvalCounts.event_requests)}
+
+              {!isCollapsed && isEventRequestActive && (
+                <span className="ml-2 h-5 w-1 rounded-full bg-[#E87722]" />
+              )}
+            </Link>
+          )}
+
           {/* blog */}
           {can('blogs.view') && (
             <Link
@@ -1411,6 +1564,67 @@ export default function SideMenu({
 
               {!isCollapsed && isBlogActive && (
                 <span className="h-5 w-1 rounded-full bg-[#E87722]" />
+              )}
+            </Link>
+          )}
+
+          {/* blog requests (seller / broker blogs waiting for approval) */}
+          {can('blog_requests.view') && (
+            <Link
+              href="/admin/blogRequest/requestList"
+              onClick={toggleMenu}
+              className={`
+        group
+        relative
+        mb-0.5
+        flex
+        w-full
+        cursor-pointer
+        items-center
+        rounded-lg
+        px-2.5
+        py-2
+        transition-all
+        duration-200
+        ${isBlogRequestActive
+                  ? 'bg-orange-50 text-[#E87722]'
+                  : 'text-[#1A1F36] hover:bg-orange-50 hover:text-[#E87722]'
+                }
+        ${isCollapsed ? 'justify-center' : 'justify-between'}
+      `}
+            >
+              <div
+                className={`
+          flex
+          items-center
+          ${isCollapsed ? 'justify-center' : 'gap-3'}
+        `}
+              >
+                <FaClipboardCheck
+                  className={`
+            h-[18px]
+            w-[18px]
+            flex-shrink-0
+            transition-colors
+            duration-200
+            ${isBlogRequestActive
+                      ? 'text-[#E87722]'
+                      : 'text-[#62748E] group-hover:text-[#E87722]'
+                    }
+          `}
+                />
+
+                {!isCollapsed && (
+                  <span className="text-[13px] font-semibold">
+                    Blog Requests
+                  </span>
+                )}
+              </div>
+
+              {renderCountBadge(approvalCounts.blog_requests)}
+
+              {!isCollapsed && isBlogRequestActive && (
+                <span className="ml-2 h-5 w-1 rounded-full bg-[#E87722]" />
               )}
             </Link>
           )}
@@ -1485,6 +1699,7 @@ export default function SideMenu({
           {can('seo.view|seo.edit') && [
             ['/admin/seo/properties', 'Property SEO'],
             ['/admin/seo/blogs', 'Blog SEO'],
+            ['/admin/seo/pages', 'Page SEO'],
           ].map(([href, label]) => {
             const isSeoActive = isActive(href);
 
