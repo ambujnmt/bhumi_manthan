@@ -230,6 +230,13 @@ export const getProfile = async () => {
   }
 };
 
+// Logged-in user's own profile (user object only). The id argument is
+// ignored: GET /profile always returns the token owner's profile.
+export const getUserProfile = async () => {
+  const response = await getProfile();
+  return response?.data?.user || null;
+};
+
 // bhumi-property-list
 export const getProperties = async () => {
 

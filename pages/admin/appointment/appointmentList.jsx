@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import SideMenu from "@/components/Admin/Dashboard/Menu/SideMenu";
+import useSidebarCollapsed from "@/utils/useSidebarCollapsed";
 import Header from "@/components/Admin/Dashboard/Menu/Header";
 import Footer from "@/components/Admin/Dashboard/Menu/Footer";
 import PrivateRoute from "../../../components/PrivateRoute/PrivateRoute";
@@ -10,7 +11,7 @@ const propertyUrl = (item) => (item.bookable_type === "property" ? `/web/propert
 // No permission prop: every panel user manages their own appointments (the API limits the data)
 export default function Appointments() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useSidebarCollapsed();
 
   return (
     <PrivateRoute allowedRoles={["super_admin"]} blockSeoOnly>

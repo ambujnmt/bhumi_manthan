@@ -1,3 +1,4 @@
+import { useState } from "react";
 import Footer from "../../../components/Home/Menu/Footer";
 import Header from "../../../components/Home/Menu/Header";
 import MetaTags from "../../../components/Head/MetaTags";
@@ -5,13 +6,16 @@ import PropertyDetails from "../../../components/Innerpages/PropertyDetails/Prop
 import { SITE_NAME, buildPropertySeo } from "../../../utils/seo";
 
 export default function propertyDetails({ seo }) {
+    // This property's events: header shows the LIVE bar for them (only on this page)
+    const [events, setEvents] = useState([]);
+
     return (
         <>
             {seo && <MetaTags {...seo} />}
-            <Header />
+            <Header events={events} />
             {/* No server meta on in-app navigation: the page sets the title from its own fetch.
                 Ads of this page sit beside the image section (inside PropertyDetails) */}
-            <PropertyDetails clientSeo={!seo} />
+            <PropertyDetails clientSeo={!seo} onEvents={setEvents} />
             <Footer />
         </>
     );
