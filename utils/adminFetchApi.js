@@ -1123,6 +1123,48 @@ export const rejectPropertyRequest = (propertyId, note) =>
 export const requestPropertyChanges = (propertyId, note) =>
   adminJsonRequest(`property-requests/request-changes/${propertyId}`, "POST", { note });
 
+// Project Requests (seller / broker projects waiting for approval)
+export const getProjectRequests = (status = "pending") =>
+  adminJsonRequest(`project-requests/all?status=${encodeURIComponent(status)}`);
+
+export const approveProjectRequest = (projectId, note = "") =>
+  adminJsonRequest(`project-requests/approve/${projectId}`, "POST", { note });
+
+export const rejectProjectRequest = (projectId, note) =>
+  adminJsonRequest(`project-requests/reject/${projectId}`, "POST", { note });
+
+export const requestProjectChanges = (projectId, note) =>
+  adminJsonRequest(`project-requests/request-changes/${projectId}`, "POST", { note });
+
+// Event Requests (seller / broker events waiting for approval)
+export const getEventRequests = (status = "pending") =>
+  adminJsonRequest(`event-requests/all?status=${encodeURIComponent(status)}`);
+
+export const approveEventRequest = (eventId, note = "") =>
+  adminJsonRequest(`event-requests/approve/${eventId}`, "POST", { note });
+
+export const rejectEventRequest = (eventId, note) =>
+  adminJsonRequest(`event-requests/reject/${eventId}`, "POST", { note });
+
+export const requestEventChanges = (eventId, note) =>
+  adminJsonRequest(`event-requests/request-changes/${eventId}`, "POST", { note });
+
+// Blog Requests (seller / broker blogs waiting for approval)
+export const getBlogRequests = (status = "pending") =>
+  adminJsonRequest(`blog-requests/all?status=${encodeURIComponent(status)}`);
+
+export const approveBlogRequest = (blogId, note = "") =>
+  adminJsonRequest(`blog-requests/approve/${blogId}`, "POST", { note });
+
+export const rejectBlogRequest = (blogId, note) =>
+  adminJsonRequest(`blog-requests/reject/${blogId}`, "POST", { note });
+
+export const requestBlogChanges = (blogId, note) =>
+  adminJsonRequest(`blog-requests/request-changes/${blogId}`, "POST", { note });
+
+// Sidebar badges: { property_requests, project_requests, event_requests, blog_requests } pending counts (null = no access)
+export const getApprovalCounts = () => adminJsonRequest("approval-counts");
+
 // bhumi-my-notifications (logged in user: property approved / rejected / changes requested)
 const userJsonRequest = async (path, method = "GET") => {
   const token = Cookies.get("accessToken") || Cookies.get("token");

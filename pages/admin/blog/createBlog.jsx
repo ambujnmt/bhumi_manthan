@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import SideMenu from "@/components/Admin/Dashboard/Menu/SideMenu";
+import useSidebarCollapsed from "@/utils/useSidebarCollapsed";
 import Header from "@/components/Admin/Dashboard/Menu/Header";
 import Footer from "@/components/Admin/Dashboard/Menu/Footer";
 import PrivateRoute from "../../../components/PrivateRoute/PrivateRoute";
@@ -7,7 +8,7 @@ import BlogForm from "../../../components/Admin/Blog/BlogForm";
 
 export default function CreateBlog() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useSidebarCollapsed();
 
   return (
        <PrivateRoute allowedRoles={["super_admin"]} permission="blogs.create">

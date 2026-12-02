@@ -4,10 +4,11 @@ import Footer from "../../../components/Admin/Dashboard/Menu/Footer";
 import PrivateRoute from "../../../components/PrivateRoute/PrivateRoute";
 import Profile from "../../../components/Admin/Profile/Profile";
 import SideMenu from "../../../components/Admin/Dashboard/Menu/SideMenu";
+import useSidebarCollapsed from "@/utils/useSidebarCollapsed";
 
 export default function DashboardPage() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useSidebarCollapsed();
 
   return (
   <PrivateRoute allowedRoles={["super_admin"]}>

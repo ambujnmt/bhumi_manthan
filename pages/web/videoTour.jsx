@@ -1,17 +1,11 @@
 import Header from "../../components/Home/Menu/Header";
 import Footer from "../../components/Home/Menu/Footer";
-import MetaTags from "../../components/Head/MetaTags";
 import VideoTourList from "../../components/Innerpages/VideoTour/VideoTourList";
 import { getYoutuberVideos } from "../../utils/fetchApi";
-import { SITE_NAME } from "../../utils/seo";
 
 export default function VideoTour({ videos }) {
     return (
         <>
-            <MetaTags
-                title={`Video Tour | ${SITE_NAME}`}
-                description="Watch Bhumi Manthan property tours, project walkthroughs and reviews."
-            />
             <Header />
             <VideoTourList initialVideos={videos} />
             <Footer />

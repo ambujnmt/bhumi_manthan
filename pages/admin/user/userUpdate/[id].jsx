@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import SideMenu from "@/components/Admin/Dashboard/Menu/SideMenu";
+import useSidebarCollapsed from "@/utils/useSidebarCollapsed";
 import Header from "@/components/Admin/Dashboard/Menu/Header";
 import Footer from "@/components/Admin/Dashboard/Menu/Footer";
 import PrivateRoute from "../../../../components/PrivateRoute/PrivateRoute";
@@ -7,7 +8,7 @@ import Update from "../../../../components/Admin/User/Update";
 
 export default function UserManagement() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useSidebarCollapsed();
 
   return (
        <PrivateRoute allowedRoles={["super_admin"]} permission="users.edit">

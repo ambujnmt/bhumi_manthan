@@ -14,6 +14,9 @@ import useScrollRestoration from "../utils/useScrollRestoration";
 import '../styles/globals.css';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import Toast from "../components/Toast";
+import NextApp from "next/app";
+import MetaTags from "../components/Head/MetaTags";
+import { loadPageSeo, pageSeoFor } from "../utils/pageSeo";
 
 
 const Snackbar = dynamic(() => import('@/components/utils/Snackbar'), { ssr: false });
@@ -48,10 +51,13 @@ function RoleAwareProviders({ children }) {
   );
 }
 
-function App({ Component, pageProps, websiteData }) {
+function App({ Component, pageProps, websiteData, pageSeo }) {
   const getLayout = Component.getLayout || ((page) => page);
 
   const router = useRouter();
+
+  // Admin -> SEO -> Page SEO text of this page (home, search, events, pricing ...)
+  const seo = pageSeoFor(pageSeo, router.pathname);
 
   // Back / forward returns to the same scroll position (not the top of the page)
   useScrollRestoration(router);
@@ -73,6 +79,7 @@ function App({ Component, pageProps, websiteData }) {
             <RoleAwareProviders>
               <DefaultLayout websiteData={websiteData}>
                  <Toast />
+              {seo && <MetaTags title={seo.title} description={seo.description} keywords={seo.keywords} />}
               {getLayout(<Component {...pageProps} />)}
               {/* The only login screen: popup on every page (opens itself on home only) */}
               <StickyLoginForm autoOpen={router.pathname === "/"} />
@@ -87,5 +94,15 @@ function App({ Component, pageProps, websiteData }) {
   );
 }
 
+
+// Page SEO list for every page (in the first HTML, so crawlers see it). Cached for a minute.
+App.getInitialProps = async (appContext) => {
+  const [appProps, pageSeo] = await Promise.all([
+    NextApp.getInitialProps(appContext),
+    loadPageSeo(),
+  ]);
+
+  return { ...appProps, pageSeo };
+};
 
 export default App;

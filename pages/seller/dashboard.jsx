@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import SideMenu from "@/components/Seller/Dashboard/Menu/SideMenu";
+import useSidebarCollapsed from "@/utils/useSidebarCollapsed";
 import Header from "@/components/Seller/Dashboard/Menu/Header";
 import Footer from "@/components/Seller/Dashboard/Menu/Footer";
 import PrivateRoute from "../../components/PrivateRoute/PrivateRoute";
@@ -7,7 +8,7 @@ import AdminRolePending from "../../components/Common/AdminRolePending";
 
 export default function DashboardPage() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useSidebarCollapsed();
 
   return (
  <PrivateRoute allowedRoles={["seller"]}>

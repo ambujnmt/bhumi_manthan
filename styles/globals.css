@@ -399,6 +399,16 @@ button{
     .container {
         max-width: 1280px !important;
     }
+
+    /*
+     * Home page sections on big screens: as wide as the Featured Properties content
+     * (that section is full width with an ad column on each side: 12 columns, 16px gaps,
+     * 12px padding -> content = 10 columns). Never narrower than the normal 1280px,
+     * so laptops look the same as before. Featured itself (lg:!max-w-none) is left alone.
+     */
+    .home-sections .container:not(.lg\:\!max-w-none) {
+        max-width: max(1280px, calc((100% - 200px) * 10 / 12 + 168px)) !important;
+    }
 }
 
 /* @media (width >= 1024px) {
@@ -458,6 +468,29 @@ ul.flex.flex-wrap.gap-2 {
   .live-ping,
   .live-glow-red,
   .live-glow-white {
+    animation: none;
+  }
+}
+
+/* Search box rotating example (SearchBar): new hint slides up and fades in */
+@keyframes search-hint-slide {
+  from {
+    opacity: 0;
+    transform: translateY(70%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.search-hint-slide {
+  display: inline-block;
+  animation: search-hint-slide 0.4s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-hint-slide {
     animation: none;
   }
 }

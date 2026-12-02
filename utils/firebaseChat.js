@@ -186,7 +186,11 @@ export const subscribeChats = ({ db, uid, myId, fs }, callback, onError) => {
         });
         emit();
       },
-      (error) => console.error("Chat unread count failed:", error)
+      (error) => {
+        // warn, not error: Next.js shows console errors on the page; the chat screen shows a toast
+        console.warn("Chat unread count failed:", error?.message);
+        onError?.(error);
+      }
     );
   };
 
@@ -330,8 +334,11 @@ export const subscribeChatUnread = (callback) => {
     .then((connection) => {
       if (stopped) return;
 
-      unsubscribe = subscribeChats(connection, (list) =>
-        callback(list.reduce((sum, item) => sum + (item.unread || 0), 0))
+      // Badge only: a failed listener just keeps the last count (no error on the page)
+      unsubscribe = subscribeChats(
+        connection,
+        (list) => callback(list.reduce((sum, item) => sum + (item.unread || 0), 0)),
+        (error) => console.warn("Chat unread badge failed:", error?.message)
       );
     })
     .catch(() => {});

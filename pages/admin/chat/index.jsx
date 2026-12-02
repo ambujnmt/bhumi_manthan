@@ -1,12 +1,13 @@
 import React, { useState } from "react";
 import SideMenu from "@/components/Admin/Dashboard/Menu/SideMenu";
+import useSidebarCollapsed from "@/utils/useSidebarCollapsed";
 import Header from "@/components/Admin/Dashboard/Menu/Header";
 import PrivateRoute from "../../../components/PrivateRoute/PrivateRoute";
 import ChatBox from "../../../components/Admin/Chat/ChatBox";
 
 export default function AdminChat() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useSidebarCollapsed();
 
   return (
        <PrivateRoute allowedRoles={["super_admin"]} blockSeoOnly>
