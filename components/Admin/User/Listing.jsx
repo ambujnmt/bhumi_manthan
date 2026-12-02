@@ -21,8 +21,8 @@ import UserUpdate from "./Update";
 import ModerationModal from "./ModerationModal";
 import { FaBan, FaLock, FaLockOpen, FaTrashRestore } from "react-icons/fa";
 
-// Seller / broker can be blocked (temporary) or banned (permanent)
-const MODERATED_ROLES = ["seller", "broker"];
+// Seller / broker / customer can be blocked (temporary) or banned (permanent)
+const MODERATED_ROLES = ["seller", "broker", "customer"];
 
 const ACCOUNT_BADGES = {
     blocked: "bg-amber-100 text-amber-800",
@@ -729,7 +729,7 @@ const handleDeleteConfirm = async () => {
                                                         </Tooltip>
                                                         )}
 
-                                                        {/* Seller / broker: block (temporary) / ban (permanent) */}
+                                                        {/* Seller / broker / customer: block (temporary) / ban (permanent) */}
                                                         {can('users.edit') && MODERATED_ROLES.includes(user.role) && user.account_status !== "banned" && (
                                                         <Tooltip content={user.account_status === "blocked" ? "Unblock Account" : "Block Account"}>
                                                             <button

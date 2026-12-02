@@ -8,6 +8,7 @@ import { BsChatDotsFill, BsCheck2, BsCheck2All, BsHouseDoor } from "react-icons/
 import PageTitle from "../../Breadcrumb/PageTitle";
 import Tmodal from "../../Tmodal/Tmodal";
 import { showToast } from "../../../store/toast";
+
 import { deleteChatConversation, getChatContacts, startChatConversation } from "../../../utils/chatApi";
 import {
     connectFirebaseChat,
@@ -17,6 +18,23 @@ import {
     subscribeChats,
     subscribeMessages,
 } from "../../../utils/firebaseChat";
+
+// Firebase errors -> one readable toast (never on the page; Next.js shows console errors there)
+let lastChatErrorAt = 0;
+const toastChatError = (error, fallback) => {
+    console.warn(fallback, error?.message);
+
+    // Same failure from many listeners at once -> one toast
+    if (Date.now() - lastChatErrorAt < 5000) return;
+    lastChatErrorAt = Date.now();
+
+    showToast(
+        error?.code === "permission-denied"
+            ? "Chat is not available right now. Please try again later or contact the site admin."
+            : fallback,
+        "error"
+    );
+};
 
 const ROLE_LABELS = {
     customer: "Customer",
@@ -151,7 +169,7 @@ export default function ChatBox({ embedded = false, fill = false, isCustomer = f
     const [text, setText] = useState("");
 
     const [live, setLive] = useState(null); // Firebase connection { db, uid, myId, fs }
-    const [connectError, setConnectError] = useState("");
+    const [connectError, setConnectError] = useState(false);
     const myId = live?.myId ?? null;
 
     // New chat modal
@@ -192,10 +210,9 @@ export default function ChatBox({ embedded = false, fill = false, isCustomer = f
                 if (!cancelled) setLive(connection);
             })
             .catch((error) => {
-                console.error("Firebase chat connect failed:", error);
-
                 if (!cancelled) {
-                    setConnectError(error?.message || "Chat could not be connected.");
+                    toastChatError(error, error?.message || "Chat could not be connected.");
+                    setConnectError(true);
                     setListLoading(false);
                 }
             });
@@ -224,9 +241,8 @@ export default function ChatBox({ embedded = false, fill = false, isCustomer = f
                 setListLoading(false);
             },
             (error) => {
-                console.error("Chat list failed:", error);
                 setListLoading(false);
-                showToast("Failed to load chats.", "error");
+                toastChatError(error, "Failed to load chats.");
             }
         );
     }, [live]);
@@ -281,9 +297,8 @@ export default function ChatBox({ embedded = false, fill = false, isCustomer = f
                 first = false;
             },
             (error) => {
-                console.error("Chat messages failed:", error);
                 setMessagesLoading(false);
-                showToast("Failed to load messages.", "error");
+                toastChatError(error, "Failed to load messages.");
             },
             activeClearedAt
         );
@@ -397,8 +412,7 @@ export default function ChatBox({ embedded = false, fill = false, isCustomer = f
         try {
             await sendFirebaseMessage(live, active, message);
         } catch (error) {
-            console.error("Chat send failed:", error);
-            showToast("Message could not be sent.", "error");
+            toastChatError(error, "Message could not be sent.");
             setText((current) => current || message);
         }
     };
@@ -627,7 +641,7 @@ export default function ChatBox({ embedded = false, fill = false, isCustomer = f
                                 </span>
                                 <p className="text-sm text-gray-500">
                                     {connectError
-                                        ? connectError
+                                        ? "Chats could not be loaded."
                                         : term
                                         ? "No chats found."
                                         : isCustomer

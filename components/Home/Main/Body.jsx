@@ -23,7 +23,8 @@ export default function Body({ banners = null, listings = null, youtuberVideos =
   const agentProperties = useMemo(() => [...featured.items, ...luxury.items], [featured.items, luxury.items]);
 
   return (
-    <>
+    // home-sections: wider containers on big screens (same width as Featured Properties, see globals.css)
+    <div className="home-sections">
       {/* Login popup + floating buttons now come from pages/_app.js (every page) */}
       <HeroCarousel initialBanners={banners} />
       <PropertySearchBar />
@@ -37,6 +38,6 @@ export default function Body({ banners = null, listings = null, youtuberVideos =
       <UpcomingEvents />
       <Blogs />
       <MobileApp />
-    </>
+    </div>
   );
 }

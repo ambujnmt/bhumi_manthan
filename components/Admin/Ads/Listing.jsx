@@ -2,13 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import { Spinner, Tooltip } from "@heroui/react";
-import { FaPen } from "react-icons/fa";
+import { FaGoogle, FaPen } from "react-icons/fa";
 import { FaRegTrashCan } from "react-icons/fa6";
 import { FiImage, FiLink, FiPlus, FiVideo, FiX } from "react-icons/fi";
 import { actionButtonClass } from "../actionButtonClass";
 import PageTitle from "../../Breadcrumb/PageTitle";
 import Tmodal from "../../Tmodal/Tmodal";
-import AdMedia, { hasMobileMedia } from "../../Common/Ads/AdMedia";
+import AdMedia, { AdsensePlaceholder, hasMobileMedia } from "../../Common/Ads/AdMedia";
 import { showToast } from "../../../store/toast";
 import { deleteAd, getAdminAds, saveAd } from "../../../utils/adminFetchApi";
 import { useAdminPermission } from "../../../utils/adminPermissions";
@@ -80,16 +80,17 @@ const MEDIA_TYPES = [
     { value: "image", label: "Image", icon: FiImage },
     { value: "video", label: "Video", icon: FiVideo },
     { value: "video_url", label: "Video Link", icon: FiLink },
+    { value: "adsense", label: "Google AdSense", icon: FaGoogle },
 ];
 
-const MEDIA_LABELS = { image: "Image", video: "Video", video_url: "Video Link" };
+const MEDIA_LABELS = { image: "Image", video: "Video", video_url: "Video Link", adsense: "Google AdSense" };
 
 // Phones / tablets media, same kind as the tab: image -> Mobile Image, video -> Mobile Video, link -> Mobile Video Link
 const MOBILE_LABELS = { image: "Mobile Image", video: "Mobile Video", video_url: "Mobile Video Link" };
 
 // Saved mobile media of one kind ("" = none)
 const savedMobileOf = (ad, mediaType) =>
-    (mediaType === "image" ? ad?.mobile_image : mediaType === "video" ? ad?.mobile_video_file : ad?.mobile_video_url) || "";
+    (mediaType === "image" ? ad?.mobile_image : mediaType === "video" ? ad?.mobile_video_file : mediaType === "video_url" ? ad?.mobile_video_url : "") || "";
 
 // Kind of the saved mobile media (null = none)
 const mobileKindOf = (ad) =>
@@ -99,6 +100,7 @@ const emptyForm = (placements = []) => ({
     placements,
     media_type: "image",
     video_url: "",
+    adsense_code: "", // pasted AdSense code (saved ad: only its values are kept, field starts empty)
     link_url: "",
     sort_order: "0",
     is_active: true,
@@ -196,6 +198,7 @@ export default function Listing() {
                       placements: placementsOf(ad),
                       media_type: ad.media_type,
                       video_url: ad.video_url || "",
+                      adsense_code: "",
                       link_url: ad.link_url || "",
                       sort_order: String(ad.sort_order ?? 0),
                       is_active: !!ad.is_active,
@@ -279,7 +282,11 @@ export default function Listing() {
     const keepsSavedMedia = () =>
         editing &&
         editing.media_type === form.media_type &&
-        (form.media_type === "video_url" ? form.video_url.trim() === (editing.video_url || "") : !file);
+        (form.media_type === "video_url"
+            ? form.video_url.trim() === (editing.video_url || "")
+            : form.media_type === "adsense"
+              ? !form.adsense_code.trim()
+              : !file);
 
     const handleSave = async () => {
         const link = form.video_url.trim();
@@ -302,13 +309,26 @@ export default function Listing() {
             return;
         }
 
+        const adsenseCode = form.adsense_code.trim();
+        const isAdsense = form.media_type === "adsense";
+
         if (!keepsSavedMedia()) {
+            if (isAdsense && !adsenseCode) {
+                setFormError("Paste the Google AdSense code.");
+                return;
+            }
+
+            if (isAdsense && !(/data-ad-client\s*=\s*["']\s*ca-pub-\d+/i.test(adsenseCode) && /data-ad-slot\s*=\s*["']\s*\d+/i.test(adsenseCode))) {
+                setFormError('AdSense code needs data-ad-client="ca-pub-..." and data-ad-slot="...". Copy the full ad unit code from AdSense.');
+                return;
+            }
+
             if (form.media_type === "video_url" && !link) {
                 setFormError("Enter a video link.");
                 return;
             }
 
-            if (form.media_type !== "video_url" && !file) {
+            if (["image", "video"].includes(form.media_type) && !file) {
                 setFormError(`Choose ${form.media_type === "image" ? "an image" : "a video"} to upload.`);
                 return;
             }
@@ -320,12 +340,13 @@ export default function Listing() {
         try {
             const formData = new FormData();
             form.placements.forEach((key) => formData.append("placements[]", key));
-            formData.append("link_url", clickLink); // empty -> no link (removes a saved one)
+            formData.append("link_url", isAdsense ? "" : clickLink); // empty -> no link (removes a saved one). AdSense: Google's link
             formData.append("sort_order", form.sort_order || "0");
             formData.append("is_active", form.is_active ? "1" : "0");
 
             if (!keepsSavedMedia()) {
                 if (form.media_type === "video_url") formData.append("video_url", link);
+                else if (isAdsense) formData.append("adsense_code", adsenseCode);
                 else formData.append(form.media_type, file);
             }
 
@@ -333,7 +354,9 @@ export default function Listing() {
             const savedSameKind = savedMobileOf(editing, form.media_type);
             const savedOtherKind = hasMobileMedia(editing) && !savedSameKind;
 
-            if (form.media_type === "video_url") {
+            if (isAdsense) {
+                // AdSense shows on phones itself: backend clears any saved mobile media
+            } else if (form.media_type === "video_url") {
                 if (mobileLink && mobileLink !== savedSameKind) formData.append("mobile_video_url", mobileLink);
                 else if (!mobileLink && hasMobileMedia(editing)) formData.append("remove_mobile", "1");
             } else if (mobileFile) {
@@ -394,6 +417,7 @@ export default function Listing() {
 
         if (form.media_type === "image") return file ? { image: filePreview } : saved;
         if (form.media_type === "video") return file ? { video_file: filePreview } : saved;
+        if (form.media_type === "adsense") return null; // saved values shown under the code box
         return form.video_url.trim() ? { video_url: form.video_url.trim() } : null;
     })();
 
@@ -497,6 +521,8 @@ export default function Listing() {
                                         >
                                             {ad.image ? (
                                                 <img src={ad.image} alt="" className="h-full w-full object-cover" />
+                                            ) : ad.adsense ? (
+                                                <FaGoogle size={20} className="text-[#4285F4]" />
                                             ) : ad.video_file ? (
                                                 <video src={`${ad.video_file}#t=0.1`} preload="metadata" muted playsInline className="h-full w-full object-cover" />
                                             ) : (
@@ -729,7 +755,33 @@ export default function Listing() {
                         </div>
                     </div>
 
-                    {form.media_type === "video_url" ? (
+                    {form.media_type === "adsense" ? (
+                        <div>
+                            <label htmlFor="ad_adsense_code" className={labelClass}>Google AdSense Code</label>
+                            <textarea
+                                id="ad_adsense_code"
+                                rows={7}
+                                maxLength={5000}
+                                spellCheck={false}
+                                value={form.adsense_code}
+                                onChange={(event) => setForm((previous) => ({ ...previous, adsense_code: event.target.value }))}
+                                placeholder={'<ins class="adsbygoogle"\n     style="display:block"\n     data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"\n     data-ad-slot="XXXXXXXXXX"\n     data-ad-format="auto"\n     data-full-width-responsive="true"></ins>'}
+                                className={`${inputClass} font-mono text-xs`}
+                            />
+                            <p className="mb-0 mt-1 text-xs text-[#62748E]">
+                                AdSense → Ads → By ad unit → Get code, and paste the whole code here. Only the ad unit values
+                                (ca-pub id, slot, format) are saved; the website loads Google&apos;s script itself. Shows on phones
+                                too (it fits the screen). Google picks the ad and the click link. Ads appear only on the live
+                                website approved in AdSense, not on localhost.
+                                {editing?.media_type === "adsense" && " Leave empty to keep the current one."}
+                            </p>
+                            {editing?.media_type === "adsense" && editing.adsense && !form.adsense_code.trim() && (
+                                <div className="mt-3 w-[180px]">
+                                    <AdsensePlaceholder adsense={editing.adsense} />
+                                </div>
+                            )}
+                        </div>
+                    ) : form.media_type === "video_url" ? (
                         <div>
                             <label htmlFor="ad_video_url" className={labelClass}>Video Link</label>
                             <input
@@ -790,7 +842,15 @@ export default function Listing() {
                         </div>
                     )}
 
-                    {/* Mobile media (optional), same kind as the tab: Mobile Image / Mobile Video / Mobile Video Link */}
+                    {/* Mobile media (optional), same kind as the tab: Mobile Image / Mobile Video / Mobile Video Link.
+                        AdSense: none (the same unit shows on phones) */}
+                    {form.media_type === "adsense" ? (
+                        editing && mobileKindOf(editing) && (
+                            <p className="mb-0 text-xs font-medium text-red-600">
+                                Saved {MOBILE_LABELS[mobileKindOf(editing)].toLowerCase()} will be removed: AdSense shows on phones itself.
+                            </p>
+                        )
+                    ) : (
                     <div>
                         <label htmlFor={form.media_type === "video_url" ? "ad_mobile_url" : "ad_mobile_file"} className={labelClass}>
                             {MOBILE_LABELS[form.media_type]}
@@ -862,7 +922,9 @@ export default function Listing() {
                             </p>
                         )}
                     </div>
+                    )}
 
+                    {form.media_type !== "adsense" && (
                     <div>
                         <label htmlFor="ad_link_url" className={labelClass}>Click Link</label>
                         <input
@@ -879,6 +941,7 @@ export default function Listing() {
                             Optional. Clicking the ad opens this. Other website (https://...) opens in a new tab, a page of this website (/web/...) in the same tab.
                         </p>
                     </div>
+                    )}
 
                     <div>
                         <label htmlFor="ad_sort_order" className={labelClass}>Display Order</label>
@@ -914,7 +977,11 @@ export default function Listing() {
                         <p className="mb-1 text-center text-xs font-semibold text-[#62748E]">
                             Desktop ({MEDIA_LABELS[previewAd.media_type] || "Ad"})
                         </p>
-                        <AdMedia ad={{ ...previewAd, link_url: null, mobile_image: null, mobile_video_file: null, mobile_video_url: null }} />
+                        {previewAd.adsense ? (
+                            <AdsensePlaceholder adsense={previewAd.adsense} />
+                        ) : (
+                            <AdMedia ad={{ ...previewAd, link_url: null, mobile_image: null, mobile_video_file: null, mobile_video_url: null }} />
+                        )}
 
                         {mobileKindOf(previewAd) && (
                             <>

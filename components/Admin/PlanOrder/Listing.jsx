@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Spinner, Tooltip } from "@heroui/react";
+import { Spinner } from "@heroui/react";
 import { FiCheck, FiPlus, FiSearch, FiX } from "react-icons/fi";
 import { FaRupeeSign, FaClock, FaCalendarAlt, FaCrown } from "react-icons/fa";
 import PageTitle from "../../Breadcrumb/PageTitle";
 import Tmodal from "../../Tmodal/Tmodal";
-import { actionButtonClass, dangerActionButtonClass } from "../actionButtonClass";
+import Pagination from "../../Pagination/Pagination";
 import { showToast } from "../../../store/toast";
 import { useAdminPermission } from "../../../utils/adminPermissions";
 import {
@@ -188,6 +188,36 @@ export default function Listing() {
     const filteredTotal = visibleOrders
         .filter((order) => ["paid", "expired"].includes(order.status))
         .reduce((sum, order) => sum + Number(order.amount || 0), 0);
+
+    // Pagination (client side, like other admin lists)
+    const [pageIndex, setPageIndex] = useState(0);
+    const [pageSize, setPageSize] = useState(24);
+    const pageCount = Math.ceil(visibleOrders.length / pageSize);
+    const currentPageOrders = useMemo(
+        () => visibleOrders.slice(pageIndex * pageSize, pageIndex * pageSize + pageSize),
+        [visibleOrders, pageIndex, pageSize]
+    );
+
+    // Back to page 1 when filters / search change the list
+    useEffect(() => {
+        setPageIndex(0);
+    }, [status, method, from, to, term]);
+
+    const tableProps = {
+        pageCount,
+        pageOptions: Array.from({ length: pageCount }),
+        state: { pageIndex, pageSize },
+        gotoPage: (page) => setPageIndex(page),
+        setPageSize: (size) => {
+            setPageSize(size);
+            setPageIndex(0);
+        },
+    };
+    const sizePerPageList = [
+        { text: "24", value: 24 },
+        { text: "48", value: 48 },
+        { text: "96", value: 96 },
+    ];
 
     const methodLabel = (value) => methods[value] || (value === "free" ? "Free" : value || "-");
 
@@ -382,207 +412,245 @@ export default function Listing() {
                 </div>
             )}
 
-            {/* Filters */}
-            <div className="mt-6 mb-4 flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-                <div className="flex flex-wrap items-end gap-2">
-                    <div className="flex gap-1 rounded-lg bg-white p-1 shadow-sm">
+            {/* Orders: filters + table in one card */}
+            <div className="mt-6 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
+                {/* Card header: title + search + record payment */}
+                <div className="flex flex-col gap-3 border-b border-gray-100 px-4 py-3.5 lg:flex-row lg:items-center lg:justify-between">
+                    <div>
+                        <h3 className="mb-0 text-base font-bold text-[#1A1F36]">Orders</h3>
+                        <p className="mb-0 text-xs text-[#62748E]">
+                            {loading ? "Loading..." : `${visibleOrders.length} ${visibleOrders.length === 1 ? "order" : "orders"}`}
+                        </p>
+                    </div>
+
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <div className="relative">
+                            <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" size={15} />
+                            <input
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Search order, name, phone..."
+                                className="h-10 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-sm outline-none focus:border-[#E87722] focus:ring-2 focus:ring-orange-100 sm:w-72"
+                            />
+                        </div>
+                        {canEdit && (
+                            <button
+                                type="button"
+                                onClick={openRecord}
+                                className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#E87722] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#d96818]"
+                            >
+                                <FiPlus size={16} /> Record Payment
+                            </button>
+                        )}
+                    </div>
+                </div>
+
+                {/* Filters: status tabs, method, date range */}
+                <div className="flex flex-col gap-3 border-b border-gray-100 bg-gray-50/60 px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
+                    <div className="flex flex-wrap gap-1.5">
                         {[["", "All"], ["pending", "Pending"], ["paid", "Paid"], ["expired", "Expired"], ["cancelled", "Cancelled"]].map(([value, label]) => (
                             <button
                                 key={value || "all"}
                                 type="button"
                                 onClick={() => setStatus(value)}
-                                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${status === value ? "bg-[#E87722] text-white" : "text-[#62748E] hover:text-[#E87722]"}`}
+                                className={`h-9 rounded-lg px-3.5 text-xs font-semibold transition ${status === value
+                                    ? "bg-[#E87722] text-white shadow-sm"
+                                    : "border border-gray-200 bg-white text-[#62748E] hover:border-[#E87722] hover:text-[#E87722]"}`}
                             >
                                 {label}
                             </button>
                         ))}
                     </div>
 
-                    <select
-                        aria-label="Payment method"
-                        value={method}
-                        onChange={(e) => setMethod(e.target.value)}
-                        className="h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm outline-none focus:border-[#E87722]"
-                    >
-                        <option value="">All methods</option>
-                        {Object.entries(methods).map(([key, label]) => (
-                            <option key={key} value={key}>{label}</option>
-                        ))}
-                        <option value="free">Free</option>
-                    </select>
-
-                    <label className="flex items-center gap-1.5 text-xs text-[#62748E]">
-                        From
-                        <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className="h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm outline-none focus:border-[#E87722]" />
-                    </label>
-                    <label className="flex items-center gap-1.5 text-xs text-[#62748E]">
-                        To
-                        <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className="h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm outline-none focus:border-[#E87722]" />
-                    </label>
-                    {(from || to || method) && (
-                        <button
-                            type="button"
-                            onClick={() => { setFrom(""); setTo(""); setMethod(""); }}
-                            className="h-10 rounded-lg px-3 text-xs font-semibold text-[#E87722]"
+                    <div className="flex flex-wrap items-center gap-2">
+                        <select
+                            aria-label="Payment method"
+                            value={method}
+                            onChange={(e) => setMethod(e.target.value)}
+                            className="h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-[#1A1F36] outline-none focus:border-[#E87722]"
                         >
-                            Clear
-                        </button>
-                    )}
-                </div>
+                            <option value="">All methods</option>
+                            {Object.entries(methods).map(([key, label]) => (
+                                <option key={key} value={key}>{label}</option>
+                            ))}
+                            <option value="free">Free</option>
+                        </select>
 
-                <div className="flex flex-col gap-2 sm:flex-row">
-                    <div className="relative">
-                        <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" size={15} />
-                        <input
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Search order, name, phone..."
-                            className="h-10 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-sm outline-none focus:border-[#E87722] sm:w-64"
-                        />
+                        <div className="flex h-9 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-2.5 text-xs text-[#62748E]">
+                            <FaCalendarAlt size={11} className="text-[#E87722]" />
+                            <input
+                                type="date"
+                                aria-label="From date"
+                                value={from}
+                                max={to || undefined}
+                                onChange={(e) => setFrom(e.target.value)}
+                                className="bg-transparent text-sm text-[#1A1F36] outline-none"
+                            />
+                            <span>to</span>
+                            <input
+                                type="date"
+                                aria-label="To date"
+                                value={to}
+                                min={from || undefined}
+                                onChange={(e) => setTo(e.target.value)}
+                                className="bg-transparent text-sm text-[#1A1F36] outline-none"
+                            />
+                        </div>
+
+                        {(from || to || method) && (
+                            <button
+                                type="button"
+                                onClick={() => { setFrom(""); setTo(""); setMethod(""); }}
+                                className="h-9 rounded-lg px-2 text-xs font-semibold text-[#E87722] hover:underline"
+                            >
+                                Clear filters
+                            </button>
+                        )}
                     </div>
-                    {canEdit && (
-                        <button
-                            type="button"
-                            onClick={openRecord}
-                            className="flex h-10 items-center justify-center gap-2 rounded-lg bg-[#E87722] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#d96818]"
-                        >
-                            <FiPlus size={16} /> Record Payment
-                        </button>
-                    )}
                 </div>
-            </div>
 
-            {/* Orders (6 columns, long text wraps / truncates so the table fits) */}
-            <div className="w-full overflow-x-auto rounded-xl bg-white shadow">
-                <table className="w-full min-w-[760px] table-fixed text-sm">
-                    <colgroup>
-                        <col className="w-[15%]" />
-                        <col className="w-[24%]" />
-                        <col className="w-[17%]" />
-                        <col className="w-[20%]" />
-                        <col className="w-[13%]" />
-                        {canEdit && <col className="w-[11%]" />}
-                    </colgroup>
-                    <thead className="bg-gray-100 text-xs uppercase tracking-wide text-[#62748E]">
-                        <tr>
-                            <th className="px-3 py-3 text-left font-semibold">Order</th>
-                            <th className="px-3 py-3 text-left font-semibold">Seller / Broker</th>
-                            <th className="px-3 py-3 text-left font-semibold">Plan &amp; Amount</th>
-                            <th className="px-3 py-3 text-left font-semibold">Payment &amp; Validity</th>
-                            <th className="px-3 py-3 text-left font-semibold">Status</th>
-                            {canEdit && <th className="px-3 py-3 text-left font-semibold">Action</th>}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {loading ? (
-                            <tr>
-                                <td colSpan={canEdit ? 6 : 5}>
-                                    <div className="flex items-center justify-center py-16"><Spinner size="md" /></div>
-                                </td>
-                            </tr>
-                        ) : visibleOrders.length === 0 ? (
-                            <tr>
-                                <td colSpan={canEdit ? 6 : 5} className="py-10 text-center text-gray-500">
-                                    No plan orders found.
-                                </td>
-                            </tr>
-                        ) : (
-                            visibleOrders.map((order) => (
-                                <tr key={order.id} className={`border-t align-top ${order.status === "pending" ? "bg-orange-50/40" : ""}`}>
-                                    {/* Order */}
-                                    <td className="px-3 py-3">
-                                        <p className="mb-0 truncate font-semibold text-[#1A1F36]" title={order.order_no}>{order.order_no}</p>
-                                        <p className="mb-0 mt-0.5 text-xs text-[#62748E]">{formatDate(order.created_at, true)}</p>
-                                    </td>
-
-                                    {/* Seller / broker */}
-                                    <td className="px-3 py-3">
-                                        <p className="mb-0 flex min-w-0 items-center gap-1.5 font-medium text-[#1A1F36]">
-                                            <span className="truncate" title={order.user?.name}>{order.user?.name || "-"}</span>
-                                            {order.user?.role && (
-                                                <span className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold capitalize text-[#62748E]">{order.user.role}</span>
-                                            )}
-                                        </p>
-                                        {order.user?.phone && <p className="mb-0 mt-0.5 truncate text-xs text-[#62748E]">{order.user.phone}</p>}
-                                        {order.user?.email && <p className="mb-0 truncate text-xs text-[#62748E]" title={order.user.email}>{order.user.email}</p>}
-                                        {order.note && (
-                                            <p className="mb-0 mt-1 line-clamp-2 break-words text-xs italic text-[#62748E]" title={order.note}>&ldquo;{order.note}&rdquo;</p>
-                                        )}
-                                    </td>
-
-                                    {/* Plan + amount */}
-                                    <td className="px-3 py-3">
-                                        <p className="mb-0 truncate font-medium text-[#1A1F36]" title={order.plan_name}>{order.plan_name}</p>
-                                        <p className="mb-0 mt-0.5 text-xs text-[#62748E]">{PERIOD_LABELS[order.billing_period] || order.billing_period}</p>
-                                        <p className="mb-0 mt-1 text-[15px] font-extrabold text-[#1A1F36]">{inr(order.amount)}</p>
-                                    </td>
-
-                                    {/* Payment + validity */}
-                                    <td className="px-3 py-3 text-xs text-[#62748E]">
-                                        <p className="mb-0 text-sm font-medium text-[#1A1F36]">{methodLabel(order.payment_method)}</p>
-                                        {order.payment_reference && (
-                                            <p className="mb-0 mt-0.5 truncate" title={order.payment_reference}>Ref: {order.payment_reference}</p>
-                                        )}
-                                        {order.paid_at && <p className="mb-0 mt-0.5">Paid {formatDate(order.paid_at)}</p>}
-                                        {["paid", "expired"].includes(order.status) && (
-                                            <p className={`mb-0 mt-0.5 ${order.status === "expired" ? "font-semibold text-red-600" : ""}`}>
-                                                {order.expires_at
-                                                    ? `${order.status === "expired" ? "Expired" : "Valid"} ${formatDate(order.starts_at)} – ${formatDate(order.expires_at)}`
-                                                    : "No expiry"}
-                                            </p>
-                                        )}
-                                    </td>
-
-                                    {/* Status */}
-                                    <td className="px-3 py-3">
-                                        <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${STATUS_STYLES[order.status] || ""}`}>
+                {/* Orders as cards */}
+                <div className="bg-[#f8f9fc] p-4">
+                    {loading ? (
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                            {[1, 2, 3, 4].map((key) => (
+                                <div key={key} className="animate-pulse rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+                                    <div className="h-4 w-1/2 rounded bg-gray-200" />
+                                    <div className="mt-3 h-6 w-1/3 rounded bg-gray-200" />
+                                    <div className="mt-4 h-10 rounded bg-gray-100" />
+                                    <div className="mt-3 h-16 rounded bg-gray-100" />
+                                </div>
+                            ))}
+                        </div>
+                    ) : currentPageOrders.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-gray-300 bg-white py-14 text-center text-sm text-gray-500">
+                            No plan orders found.
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                            {currentPageOrders.map((order) => (
+                                <div
+                                    key={order.id}
+                                    className={`flex flex-col overflow-hidden rounded-xl border bg-white shadow-sm transition hover:shadow-md ${order.status === "pending" ? "border-orange-200" : "border-gray-200"}`}
+                                >
+                                    {/* Top: order no + status */}
+                                    <div className={`flex items-center justify-between gap-2 px-4 py-2.5 ${order.status === "pending" ? "bg-orange-50" : "bg-gray-50"}`}>
+                                        <div className="min-w-0">
+                                            <p className="mb-0 truncate font-mono text-[13px] font-semibold text-[#1A1F36]" title={order.order_no}>{order.order_no}</p>
+                                            <p className="mb-0 text-[11px] text-[#62748E]">{formatDate(order.created_at, true)}</p>
+                                        </div>
+                                        <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${STATUS_STYLES[order.status] || ""}`}>
+                                            <span className="h-1.5 w-1.5 rounded-full bg-current" />
                                             {order.status}
                                         </span>
-                                        {order.processed_by && (
-                                            <p className="mb-0 mt-1 truncate text-[11px] text-[#62748E]" title={order.processed_by}>by {order.processed_by}</p>
-                                        )}
-                                    </td>
+                                    </div>
 
-                                    {/* Action */}
-                                    {canEdit && (
-                                        <td className="px-3 py-3">
-                                            {order.status === "pending" ? (
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <Tooltip content="Mark as Paid (activates the plan)">
-                                                        <button type="button" onClick={() => openPay(order)} className={actionButtonClass} aria-label={`Mark ${order.order_no} as paid`}>
-                                                            <FiCheck size={16} />
-                                                        </button>
-                                                    </Tooltip>
-                                                    <Tooltip content="Cancel Request">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => { setCancelOrder(order); setCancelNote(""); setModalError(""); }}
-                                                            className={dangerActionButtonClass}
-                                                            aria-label={`Cancel ${order.order_no}`}
-                                                        >
-                                                            <FiX size={16} />
-                                                        </button>
-                                                    </Tooltip>
-                                                </div>
-                                            ) : (
-                                                <span className="text-xs text-gray-400">-</span>
+                                    <div className="flex flex-1 flex-col px-4 pt-3 pb-3">
+                                        {/* Plan + amount */}
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="min-w-0">
+                                                <p className="mb-0 flex items-center gap-1.5 truncate text-sm font-semibold text-[#1A1F36]" title={order.plan_name}>
+                                                    <FaCrown size={12} className="shrink-0 text-[#E87722]" />
+                                                    <span className="truncate">{order.plan_name}</span>
+                                                </p>
+                                                <p className="mb-0 mt-0.5 text-xs text-[#62748E]">{PERIOD_LABELS[order.billing_period] || order.billing_period}</p>
+                                            </div>
+                                            <p className="mb-0 shrink-0 text-lg font-extrabold leading-tight text-[#1A1F36]">{inr(order.amount)}</p>
+                                        </div>
+
+                                        {/* Seller / broker */}
+                                        <div className="mt-3 flex min-w-0 items-center gap-2.5 rounded-lg bg-gray-50 px-2.5 py-2">
+                                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-100 text-xs font-bold uppercase text-[#E87722]">
+                                                {(order.user?.name || "?").trim().charAt(0)}
+                                            </span>
+                                            <div className="min-w-0">
+                                                <p className="mb-0 flex items-center gap-1.5 text-sm font-medium text-[#1A1F36]">
+                                                    <span className="truncate" title={order.user?.name}>{order.user?.name || "-"}</span>
+                                                    {order.user?.role && (
+                                                        <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold capitalize text-[#62748E]">{order.user.role}</span>
+                                                    )}
+                                                </p>
+                                                <p className="mb-0 truncate text-xs text-[#62748E]" title={order.user?.email || ""}>
+                                                    {[order.user?.phone, order.user?.email].filter(Boolean).join(" · ") || "-"}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        {/* Payment + validity */}
+                                        <div className="mt-3 space-y-0.5 text-xs text-[#62748E]">
+                                            <p className="mb-0">
+                                                <span className="text-[#94A3B8]">Payment: </span>
+                                                <span className="font-medium text-[#1A1F36]">{methodLabel(order.payment_method)}</span>
+                                            </p>
+                                            {order.payment_reference && (
+                                                <p className="mb-0 truncate" title={order.payment_reference}>
+                                                    <span className="text-[#94A3B8]">Ref: </span>{order.payment_reference}
+                                                </p>
                                             )}
-                                        </td>
-                                    )}
-                                </tr>
-                            ))
-                        )}
-                    </tbody>
-                    {!loading && visibleOrders.some((order) => ["paid", "expired"].includes(order.status)) && (
-                        <tfoot>
-                            <tr className="border-t-2 bg-gray-50">
-                                <td colSpan={2} className="px-3 py-3 text-right text-xs font-semibold uppercase text-[#62748E]">Paid total (this list)</td>
-                                <td className="px-3 py-3 text-[15px] font-extrabold text-green-700">{inr(filteredTotal)}</td>
-                                <td colSpan={canEdit ? 3 : 2} />
-                            </tr>
-                        </tfoot>
+                                            {order.paid_at && (
+                                                <p className="mb-0"><span className="text-[#94A3B8]">Paid: </span>{formatDate(order.paid_at)}</p>
+                                            )}
+                                            {["paid", "expired"].includes(order.status) && (
+                                                <p className={`mb-0 ${order.status === "expired" ? "font-semibold text-red-600" : ""}`}>
+                                                    <span className={order.status === "expired" ? "" : "text-[#94A3B8]"}>{order.status === "expired" ? "Expired: " : "Valid: "}</span>
+                                                    {order.expires_at ? `${formatDate(order.starts_at)} – ${formatDate(order.expires_at)}` : "No expiry"}
+                                                </p>
+                                            )}
+                                            {order.processed_by && (
+                                                <p className="mb-0 truncate" title={order.processed_by}><span className="text-[#94A3B8]">By: </span>{order.processed_by}</p>
+                                            )}
+                                        </div>
+
+                                        {order.note && (
+                                            <p className="mb-0 mt-2 line-clamp-2 rounded-lg bg-gray-50 px-2.5 py-1.5 text-xs italic text-[#62748E]" title={order.note}>
+                                                &ldquo;{order.note}&rdquo;
+                                            </p>
+                                        )}
+
+                                        {/* Actions (pending only) */}
+                                        {canEdit && order.status === "pending" && (
+                                            <div className="mt-auto grid grid-cols-2 gap-2 pt-3">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openPay(order)}
+                                                    className="flex h-9 items-center justify-center gap-1 rounded-lg bg-green-600 text-xs font-semibold text-white transition hover:bg-green-700"
+                                                    aria-label={`Mark ${order.order_no} as paid`}
+                                                >
+                                                    <FiCheck size={14} /> Mark Paid
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => { setCancelOrder(order); setCancelNote(""); setModalError(""); }}
+                                                    className="flex h-9 items-center justify-center gap-1 rounded-lg border border-red-300 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                                                    aria-label={`Cancel ${order.order_no}`}
+                                                >
+                                                    <FiX size={14} /> Cancel
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
                     )}
-                </table>
+
+                    {/* Paid total of the filtered list */}
+                    {!loading && visibleOrders.some((order) => ["paid", "expired"].includes(order.status)) && (
+                        <div className="mt-4 flex items-center justify-end gap-3 rounded-xl border border-green-100 bg-green-50 px-4 py-3">
+                            <span className="text-xs font-semibold uppercase text-[#62748E]">
+                                Paid total ({visibleOrders.length === orders.length ? "all orders in this filter" : "search results"})
+                            </span>
+                            <span className="text-lg font-extrabold text-green-700">{inr(filteredTotal)}</span>
+                        </div>
+                    )}
+                </div>
+
+                {/* Pagination */}
+                {!loading && visibleOrders.length > 0 && (
+                    <div className="border-t border-gray-100 p-3">
+                        <Pagination tableProps={tableProps} sizePerPageList={sizePerPageList} />
+                    </div>
+                )}
             </div>
 
             {/* Mark Paid Modal */}

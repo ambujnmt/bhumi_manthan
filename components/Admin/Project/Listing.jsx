@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { actionButtonClass } from "../actionButtonClass";
 import { useAdminPermission } from "../../../utils/adminPermissions";
 import AddedBy from "../AddedBy";
+import ApprovalBadge from "../PropertyManagement/ApprovalBadge";
 import PageTitle from "../../Breadcrumb/PageTitle";
 import { Spinner, Tooltip } from "@heroui/react";
 import { deleteProject, getAdminProjects, saveProject } from "../../../utils/adminFetchApi";
@@ -369,6 +370,7 @@ export default function Listing() {
                         const address = [project.location, project.city, project.state].filter(Boolean).join(", ");
                         const price = project.price_label || (project.starting_price ? `${formatPrice(project.starting_price)} onwards` : "");
                         const isReady = project.launch_status?.toLowerCase().includes("ready");
+                        const isApproved = !project.approval_status || project.approval_status === "approved";
 
                         return (
                             <div
@@ -391,12 +393,12 @@ export default function Listing() {
                                         </span>
                                     )}
 
-                                    {/* Active / Inactive: click to switch */}
-                                    <Tooltip content={can('projects.edit') ? (project.is_active ? "Click to deactivate" : "Click to activate") : (project.is_active ? "Shown on website" : "Hidden from website")}>
+                                    {/* Active / Inactive: click to switch (only after admin approval) */}
+                                    <Tooltip content={!isApproved ? "Goes live after admin approval" : can('projects.edit') ? (project.is_active ? "Click to deactivate" : "Click to activate") : (project.is_active ? "Shown on website" : "Hidden from website")}>
                                         <button
                                             type="button"
-                                            onClick={() => can('projects.edit') && handleToggleActive(project)}
-                                            disabled={!can('projects.edit')}
+                                            onClick={() => isApproved && can('projects.edit') && handleToggleActive(project)}
+                                            disabled={!isApproved || !can('projects.edit')}
                                             className={`absolute right-2.5 top-2.5 rounded-full px-2.5 py-0.5 text-xs font-semibold shadow ${
                                                 project.is_active ? "bg-white text-green-700" : "bg-red-600 text-white"
                                             }`}
@@ -435,6 +437,24 @@ export default function Listing() {
                                             <LuLayoutGrid size={14} className="shrink-0 text-[#62748E]" />
                                             <span className="truncate">{project.configuration}</span>
                                         </p>
+                                    )}
+
+                                    {/* Admin approval (seller / broker projects) */}
+                                    {project.approval_status && project.approval_status !== "approved" && (
+                                        <div className="mt-2.5">
+                                            <ApprovalBadge status={project.approval_status} />
+                                            {project.approval_note && (
+                                                <p className="mb-0 mt-1.5 line-clamp-3 rounded-lg bg-gray-50 px-2.5 py-1.5 text-[12px] text-[#1A1F36]" title={project.approval_note}>
+                                                    <span className="font-semibold">Admin note: </span>
+                                                    {project.approval_note}
+                                                </p>
+                                            )}
+                                            {["rejected", "changes_requested"].includes(project.approval_status) && (
+                                                <p className="mb-0 mt-1 text-[11px] text-[#62748E]">
+                                                    Update the project to resubmit it for approval.
+                                                </p>
+                                            )}
+                                        </div>
                                     )}
 
                                     {/* Added by */}

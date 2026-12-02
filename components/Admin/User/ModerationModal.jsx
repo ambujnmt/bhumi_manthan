@@ -6,7 +6,7 @@ import Tmodal from "../../Tmodal/Tmodal";
 import { showToast } from "../../../store/toast";
 import { banUser, blockUser, restoreUser, unbanUser, unblockUser } from "../../../utils/adminFetchApi";
 
-// Seller / broker account moderation: block, unblock, ban, unban, restore (deleted)
+// Seller / broker / customer account moderation: block, unblock, ban, unban, restore (deleted)
 const ACTIONS = {
     block: {
         title: "Block Account",
@@ -47,6 +47,15 @@ const ACTIONS = {
     },
 };
 
+// Same actions for a customer (buyer) account
+const CUSTOMER_TEXT = {
+    block: "They will be logged out and cannot log in until the block ends or you unblock them.",
+    unblock: "They can log in again.",
+    ban: "Permanent: they are logged out and cannot log in again. Only an admin can unban.",
+    unban: "They can log in again.",
+    restore: "The account becomes active again (unless it is blocked or banned).",
+};
+
 // Block length presets (empty = until unblocked)
 const BLOCK_PRESETS = [
     { value: "", label: "Until I unblock" },
@@ -77,7 +86,10 @@ export default function ModerationModal({ action, user, onClose, onDone }) {
         setError("");
     }, [action, user?.id]);
 
-    const config = action ? ACTIONS[action] : null;
+    // Customers have no properties: show only the login part of the explanation
+    const config = action
+        ? { ...ACTIONS[action], text: user?.role === "customer" ? CUSTOMER_TEXT[action] || ACTIONS[action].text : ACTIONS[action].text }
+        : null;
 
     const close = () => {
         if (!saving) onClose();

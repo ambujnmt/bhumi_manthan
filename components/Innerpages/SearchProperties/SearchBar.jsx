@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
+import NextLink from "next/link";
 import { FiBriefcase, FiClock, FiCrosshair, FiHash, FiHome, FiMap, FiMapPin, FiPlus, FiSearch, FiX } from "react-icons/fi";
 import SearchableSelect from "../../Admin/PropertyManagement/SearchableSelect";
 import { detectLocation, getNearMe, getSearchAutocomplete, getSearchSuggest, getSimilarLocalities, lookupPropertyById } from "../../../utils/fetchApi";
@@ -30,7 +31,7 @@ const SUGGEST_DEBOUNCE = 250;
 export default function SearchBar({ mode = "page", footer = null }) {
     const router = useRouter();
     const isHome = mode === "home";
-    const { filters, setFilters } = useSearchFilters();
+    const { filters, setFilters, resetFilters } = useSearchFilters();
     const options = useSearchOptions();
     const { location: userLocation } = useUserLocation();
 
@@ -39,7 +40,6 @@ export default function SearchBar({ mode = "page", footer = null }) {
     const [city, setCity] = useState(isHome ? "" : filters.city);
     const [localities, setLocalities] = useState(isHome ? [] : filters.localities);
     const [q, setQ] = useState(isHome ? "" : filters.q);
-    const cityTouched = useRef(false);
 
     // Search page: URL changed (back button, chips removed in sidebar) -> follow it
     useEffect(() => {
@@ -51,16 +51,8 @@ export default function SearchBar({ mode = "page", footer = null }) {
         setQ(filters.q);
     }, [isHome, filters.type, filters.city, filters.localities.join("|"), filters.q]);
 
-    // Home: preselect visitor's city (IP location) when it is in the list
-    useEffect(() => {
-        if (!isHome || cityTouched.current || city || !userLocation?.city || !options?.cities) return;
-
-        const match = options.cities.find(
-            (c) => c.name.toLowerCase() === userLocation.city.toLowerCase()
-        );
-
-        if (match) setCity(match.name);
-    }, [isHome, city, userLocation?.city, options?.cities]);
+    // No city is picked for the visitor (IP location): the search starts without a city
+    // until they choose one (or press "Use my current location").
 
     // Search (or a "Recent Searches" item) -> search page / filters; saved as a recent search
     const runSearch = (next) => {
@@ -80,7 +72,6 @@ export default function SearchBar({ mode = "page", footer = null }) {
 
     // City picked (dropdown or a suggestion): localities belong to the old city -> cleared
     const changeCity = (value) => {
-        cityTouched.current = true;
 
         if (value !== city) {
             setCity(value);
@@ -89,9 +80,24 @@ export default function SearchBar({ mode = "page", footer = null }) {
         }
     };
 
+    // Ready search from the box ("3 BHK Apartment for Sale in Noida"): a new search with
+    // these filters only (BHK + property type + city / locality), on home and search page
+    const applySmartSearch = (next) => {
+        setType(next.type || "");
+        setCity(next.city || "");
+        setLocalities(next.localities || []);
+        setQ("");
+        saveRecentSearch({ type: next.type || "", city: next.city || "", localities: next.localities || [], q: "" });
+
+        if (isHome) {
+            router.push({ pathname: SEARCH_PATH, query: filtersToQuery({ ...EMPTY_FILTERS, ...next }) });
+        } else {
+            resetFilters(next);
+        }
+    };
+
     // "Recent Searches" item -> same search again
     const applyRecent = (entry) => {
-        cityTouched.current = true;
         setCity(entry.city || "");
         setLocalities(entry.localities || []);
         setQ(entry.q || "");
@@ -117,8 +123,6 @@ export default function SearchBar({ mode = "page", footer = null }) {
             }
 
             const data = await getNearMe({ latitude: point.latitude, longitude: point.longitude, type });
-
-            cityTouched.current = true;
             setCity(data.city.name);
             setLocalities(data.locality ? [data.locality.name] : []);
             setQ("");
@@ -233,6 +237,7 @@ export default function SearchBar({ mode = "page", footer = null }) {
                     onQ={setQ}
                     onEnter={search}
                     onRecent={applyRecent}
+                    onSmartSearch={applySmartSearch}
                     onUseLocation={applyCurrentLocation}
                     locating={locating}
                 />
@@ -256,7 +261,8 @@ export default function SearchBar({ mode = "page", footer = null }) {
             </>
             )}
 
-            {/* e.g. home "Popular Searches" (inside the box, below Similar Localities) */}
+            {/* Popular Searches below Similar Localities (home + search page); footer = extra row */}
+            {!idMode && <PopularSearches options={options} type={type} />}
             {footer}
         </div>
     );
@@ -317,14 +323,27 @@ function Highlight({ text, query }) {
 const propertiesText = (count) => (count ? `${count} ${count === 1 ? "property" : "properties"}` : "");
 const projectsText = (count) => `${count} project${count === 1 ? "" : "s"}`;
 
-const EMPTY_RESULT = { cities: [], localities: [], projects: [], builders: [] };
+const EMPTY_RESULT = { cities: [], localities: [], projects: [], builders: [], searches: [] };
 
-const ICONS = { recent: FiClock, city: FiMap, locality: FiMapPin, project: FiHome, builder: FiBriefcase };
+const ICONS = { search: FiSearch, recent: FiClock, city: FiMap, locality: FiMapPin, project: FiHome, builder: FiBriefcase };
 
 // Right side of a typed suggestion (like 99acres)
-const KIND_LABELS = { city: "City", locality: "Locality", project: "Project", builder: "Builder" };
+const KIND_LABELS = { search: "Search", city: "City", locality: "Locality", project: "Project", builder: "Builder" };
 
-function LocalityPicker({ city, type, localities, q, cities = [], onCity, onLocalities, onQ, onEnter, onRecent, onUseLocation, locating }) {
+// Rotating examples in the empty search box (like 99acres): {city} = selected city
+const SEARCH_HINTS = [
+    "3 BHK flat in {city}",
+    "Nearby flats in {city}",
+    "2 BHK for rent in {city}",
+    "Plots for sale in {city}",
+    "Office space in {city}",
+    "Independent house in {city}",
+    "Ready to move flats in {city}",
+];
+const HINT_DEFAULT_CITY = "Noida";
+const HINT_INTERVAL_MS = 2500;
+
+function LocalityPicker({ city, type, localities, q, cities = [], onCity, onLocalities, onQ, onEnter, onRecent, onSmartSearch, onUseLocation, locating }) {
     const router = useRouter();
     const [text, setText] = useState("");
     const [open, setOpen] = useState(false);
@@ -332,6 +351,7 @@ function LocalityPicker({ city, type, localities, q, cities = [], onCity, onLoca
     const [result, setResult] = useState(EMPTY_RESULT);
     const [recent, setRecent] = useState([]);
     const [activeIndex, setActiveIndex] = useState(-1);
+    const [hintIndex, setHintIndex] = useState(0);
     const boxRef = useRef(null);
     const inputRef = useRef(null);
     const listId = useId();
@@ -401,6 +421,14 @@ function LocalityPicker({ city, type, localities, q, cities = [], onCity, onLoca
                   .map((c) => ({ kind: "city", name: c.name, meta: propertiesText(c.properties_count) })),
           ]
         : [
+              // "3BHK" -> "3 BHK Apartment for Sale in Noida" (ready searches with filters, shown first)
+              ...(result.searches || []).map((s) => ({
+                  kind: "search",
+                  name: s.label,
+                  label: s.label,
+                  filters: s.filters,
+                  meta: propertiesText(s.properties_count),
+              })),
               ...result.cities.map((c) => ({ kind: "city", name: c.name, sub: c.state, meta: propertiesText(c.properties_count), label: [c.name, c.state].filter(Boolean).join(", ") })),
               ...result.localities
                   .filter((l) => !((l.city || "").toLowerCase() === city.toLowerCase() && selectedLower.includes(l.name.toLowerCase())))
@@ -419,10 +447,8 @@ function LocalityPicker({ city, type, localities, q, cities = [], onCity, onLoca
     // (sort is stable: same rank keeps city -> locality -> project -> builder order)
     if (typed) {
         const needle = typed.toLowerCase();
-        items.sort(
-            (a, b) =>
-                (a.name.toLowerCase().startsWith(needle) ? 0 : 1) - (b.name.toLowerCase().startsWith(needle) ? 0 : 1)
-        );
+        const rank = (item) => (item.kind === "search" ? -1 : item.name.toLowerCase().startsWith(needle) ? 0 : 1);
+        items.sort((a, b) => rank(a) - rank(b));
     }
 
     const pick = (item) => {
@@ -432,6 +458,12 @@ function LocalityPicker({ city, type, localities, q, cities = [], onCity, onLoca
             case "recent":
                 setOpen(false);
                 onRecent(item.entry);
+                return;
+
+            case "search":
+                // Ready search: BHK + property type + city / locality -> results at once
+                setOpen(false);
+                onSmartSearch(item.filters);
                 return;
 
             case "city":
@@ -561,6 +593,17 @@ function LocalityPicker({ city, type, localities, q, cities = [], onCity, onLoca
 
     const showList = open && Boolean(typed || city || items.length > 0);
 
+    // Empty box (nothing typed, no chips): rotating example searches
+    const showHint = !text && !localities.length && !q;
+    const hintCity = city || HINT_DEFAULT_CITY;
+
+    useEffect(() => {
+        if (!showHint) return undefined;
+
+        const timer = setInterval(() => setHintIndex((index) => (index + 1) % SEARCH_HINTS.length), HINT_INTERVAL_MS);
+        return () => clearInterval(timer);
+    }, [showHint]);
+
     return (
         <div ref={boxRef} className="relative min-w-0 flex-1">
             <div
@@ -603,6 +646,16 @@ function LocalityPicker({ city, type, localities, q, cities = [], onCity, onLoca
                     </span>
                 )}
 
+                <div className="relative flex min-w-[140px] flex-1 items-center">
+                {showHint && (
+                    // Over the input; clicks go to the input. key -> new hint slides in
+                    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 right-0 flex items-center overflow-hidden whitespace-nowrap text-sm text-gray-400">
+                        Search&nbsp;
+                        <span key={hintIndex} className="search-hint-slide truncate font-medium text-gray-500">
+                            &ldquo;{SEARCH_HINTS[hintIndex].replace("{city}", hintCity)}&rdquo;
+                        </span>
+                    </span>
+                )}
                 <input
                     ref={inputRef}
                     type="text"
@@ -613,20 +666,16 @@ function LocalityPicker({ city, type, localities, q, cities = [], onCity, onLoca
                     }}
                     onFocus={() => setOpen(true)}
                     onKeyDown={handleKeyDown}
-                    placeholder={
-                        localities.length || q
-                            ? "Add more..."
-                            : city
-                                ? `Search locality, project or builder in ${city}`
-                                : "Search city, locality, project or builder"
-                    }
+                    placeholder={localities.length || q ? "Add more..." : ""}
+                    aria-label={city ? `Search locality, project or builder in ${city}` : "Search city, locality, project or builder"}
                     role="combobox"
                     aria-expanded={showList}
                     aria-controls={listId}
                     aria-autocomplete="list"
                     aria-activedescendant={activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
-                    className="min-w-[140px] flex-1 bg-transparent py-1.5 text-sm text-gray-700 placeholder-gray-400 outline-none"
+                    className="relative w-full bg-transparent py-1.5 text-sm text-gray-700 placeholder-gray-400 outline-none"
                 />
+                </div>
 
                 {loading && open && (
                     <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-gray-200 border-t-[#E87722]" />
@@ -674,10 +723,13 @@ function LocalityPicker({ city, type, localities, q, cities = [], onCity, onLoca
                                         i === activeIndex ? "bg-orange-50" : "bg-white"
                                     }`}
                                 >
-                                    <span className="min-w-0 flex-1 truncate text-[#1A1F36]">
+                                    {item.kind === "search" && <FiSearch className="h-4 w-4 shrink-0 text-[#E87722]" aria-hidden="true" />}
+                                    <span className={`min-w-0 flex-1 truncate ${item.kind === "search" ? "font-medium text-[#1A1F36]" : "text-[#1A1F36]"}`}>
                                         {item.label}
                                     </span>
-                                    <span className="shrink-0 text-sm text-gray-400">{KIND_LABELS[item.kind]}</span>
+                                    <span className="shrink-0 text-sm text-gray-400">
+                                        {item.kind === "search" ? item.meta || KIND_LABELS.search : KIND_LABELS[item.kind]}
+                                    </span>
                                 </li>
                             ))
                         ) : (
@@ -724,9 +776,44 @@ const writeSimilar = (key, list) => {
     writeSessionCache(SIMILAR_CACHE_KEY, Object.fromEntries([...saved, [key, list]]));
 };
 
+/**
+ * "Popular Searches": cities with the most properties of the selected tab,
+ * shown by default under Similar Localities (skeleton until search options load, so the box does not jump).
+ */
+function PopularSearches({ options, type }) {
+    const popularCities = (options?.cities || []).filter((c) => c.properties_count > 0).slice(0, 5);
+
+    if (options && popularCities.length === 0) return null;
+
+    return (
+        <div className="mt-4 sm:flex sm:min-h-[34px] sm:flex-wrap sm:items-center sm:gap-2">
+            <span className="mb-2 block text-sm text-white/60 sm:mb-0 sm:mr-1">Popular Searches:</span>
+            <div className="flex min-h-[34px] flex-wrap items-center gap-2 sm:contents">
+                {!options
+                    ? [150, 140, 160, 160, 130].map((width, index) => (
+                        <span key={index} aria-hidden="true" className="h-[34px] shrink-0 animate-pulse rounded-full bg-white/10" style={{ width }} />
+                    ))
+                    : popularCities.map((c) => (
+                        <NextLink
+                            key={c.name}
+                            href={{ pathname: SEARCH_PATH, query: filtersToQuery({ ...EMPTY_FILTERS, type, city: c.name }) }}
+                            className="shrink-0 whitespace-nowrap rounded-full border border-white/30 px-3 py-1.5 text-xs text-white/90 no-underline transition-colors hover:border-[#E87722] hover:bg-white/10 hover:text-white sm:text-sm"
+                        >
+                            Properties in {c.name}
+                        </NextLink>
+                    ))}
+            </div>
+        </div>
+    );
+}
+
+// Similar Localities row: at most this many chips
+const SIMILAR_LIMIT = 5;
+
 function SimilarLocalities({ city, type, localities, onAdd }) {
     const [similar, setSimilar] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [showAll, setShowAll] = useState(false);
     const localitiesKey = localities.join("|");
 
     useEffect(() => {
@@ -745,6 +832,7 @@ function SimilarLocalities({ city, type, localities, onAdd }) {
         setLoading(!cached);
 
         // old badges stay until new ones arrive (no blink)
+        // Full list (up to 30): first 5 shown, the rest behind "+N more"
         getSimilarLocalities({ city, type, localities, limit: 30 }, controller.signal)
             .then((data) => {
                 const list = data.localities || [];
@@ -757,9 +845,15 @@ function SimilarLocalities({ city, type, localities, onAdd }) {
         return () => controller.abort();
     }, [city, type, localitiesKey]);
 
+    // Other city / tab: back to the short list
+    useEffect(() => setShowAll(false), [city, type]);
+
     // already in search box -> hide at once (before new list arrives)
     const selectedLower = localities.map((l) => l.toLowerCase());
-    const badges = similar.filter((l) => !selectedLower.includes(l.name.toLowerCase()));
+    // First 5 (API order: nearest / most properties first); "+N more" shows the full list
+    const allBadges = similar.filter((l) => !selectedLower.includes(l.name.toLowerCase()));
+    const badges = showAll ? allBadges : allBadges.slice(0, SIMILAR_LIMIT);
+    const hiddenCount = allBadges.length - SIMILAR_LIMIT;
 
     return (
         <div className="mt-4 sm:flex sm:min-h-[34px] sm:flex-wrap sm:items-center sm:gap-2">
@@ -805,6 +899,16 @@ function SimilarLocalities({ city, type, localities, onAdd }) {
                         )}
                     </button>
                 ))
+            )}
+
+            {city && hiddenCount > 0 && (
+                <button
+                    type="button"
+                    onClick={() => setShowAll((value) => !value)}
+                    className="shrink-0 whitespace-nowrap rounded-full px-2 py-1.5 text-xs font-semibold text-[#FFB27A] transition-colors hover:text-white sm:text-sm"
+                >
+                    {showAll ? "Show less" : `+${hiddenCount} more`}
+                </button>
             )}
             </div>
         </div>

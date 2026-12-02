@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Link, Spinner } from "@heroui/react";
 import { useRouter } from "next/router";
 import {
+    FaBuilding,
     FaBullhorn,
     FaBullseye,
     FaCalendarAlt,
@@ -37,6 +38,7 @@ import {
 } from "../../../utils/fetchApi";
 import { getAdminCitiesByState, getAdminLocations } from "../../../utils/adminFetchApi";
 import { showToast } from "../../../store/toast";
+import { useUser } from "../../../context/UserContext";
 
 const NAVY = "#12305F";
 const GOLD = "#D4961C";
@@ -66,7 +68,17 @@ const initialForm = {
     highlights: [],
     highlight_other: "",
     is_active: true,
+    // all = events page only | property = that property's page | agent = all properties of a seller / broker
+    show_on: "all",
+    property_id: "",
+    agent_id: "",
 };
+
+const SHOW_ON = [
+    { value: "all", label: "Events page only", hint: "Events page + home page, not on any property page." },
+    { value: "property", label: "A specific property", hint: "Events page + that property's detail page." },
+    { value: "agent", label: "A seller / broker", hint: "Events page + detail pages of all their properties." },
+];
 
 const BENEFITS = [
     { icon: FaUsers, text: "Showcase Your Event" },
@@ -141,9 +153,13 @@ const CheckList = ({ items }) => (
 export default function EventForm({ eventId }) {
     const router = useRouter();
     const isEdit = Boolean(eventId);
+    const { user } = useUser();
+    // Seller / broker events need admin approval (also after every change)
+    const needsApproval = ["seller", "broker"].includes(user?.role);
 
     const [form, setForm] = useState(initialForm);
-    const [options, setOptions] = useState({ types: [], footfalls: [], highlights: [], max_images: 5 });
+    const [options, setOptions] = useState({ types: [], footfalls: [], highlights: [], max_images: 5, link_properties: [], link_agents: [] });
+    const [optionsLoading, setOptionsLoading] = useState(true);
     // { key, path?, url, file? } - first image is the banner
     const [images, setImages] = useState([]);
     // Real width x height of each image (key -> { width, height }), read when its thumbnail loads
@@ -162,6 +178,9 @@ export default function EventForm({ eventId }) {
     const [previewOpen, setPreviewOpen] = useState(false);
 
     const imageInputRef = useRef(null);
+    const confirmRef = useRef(null);
+    // Submit tried without ticking the confirm box -> box shown in red
+    const [confirmMissing, setConfirmMissing] = useState(false);
     const brochureInputRef = useRef(null);
     const keyRef = useRef(0);
 
@@ -170,8 +189,9 @@ export default function EventForm({ eventId }) {
     // Options + states
     useEffect(() => {
         getAdminEventOptions()
-            .then((res) => res?.data && setOptions(res.data))
-            .catch((error) => setFormError(error?.message || "Unable to load form options."));
+            .then((res) => res?.data && setOptions((previous) => ({ ...previous, ...res.data })))
+            .catch((error) => setFormError(error?.message || "Unable to load form options."))
+            .finally(() => setOptionsLoading(false));
 
         getAdminLocations("states")
             .then((res) => setStates(res?.data?.states || []))
@@ -236,6 +256,9 @@ export default function EventForm({ eventId }) {
                     highlights: event.highlights || [],
                     highlight_other: event.highlight_other || "",
                     is_active: Boolean(event.is_active),
+                    show_on: event.property_id ? "property" : event.agent_id ? "agent" : "all",
+                    property_id: event.property_id || "",
+                    agent_id: event.agent_id || "",
                 });
 
                 setImages(
@@ -368,6 +391,8 @@ export default function EventForm({ eventId }) {
         if (form.highlights.includes("others") && !form.highlight_other.trim()) {
             return "Please specify the other highlight.";
         }
+        if (form.show_on === "property" && !form.property_id) return "Please select the property to show this event on.";
+        if (form.show_on === "agent" && !needsApproval && !form.agent_id) return "Please select the seller / broker to show this event on.";
         if (images.length === 0) return "Please upload at least one event image.";
         if (!confirmed) return "Please confirm that the event information is accurate.";
 
@@ -382,6 +407,13 @@ export default function EventForm({ eventId }) {
 
         if (error) {
             showToast(error, "error");
+
+            // Confirm box is at the very bottom: take the user to it
+            if (!confirmed && error.startsWith("Please confirm")) {
+                setConfirmMissing(true);
+                confirmRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                confirmRef.current?.querySelector("input")?.focus({ preventScroll: true });
+            }
             return;
         }
 
@@ -394,6 +426,10 @@ export default function EventForm({ eventId }) {
         payload.append("start_time", `${form.start_time}:00`);
         payload.append("end_time", `${form.end_time}:00`);
         payload.append("is_active", form.is_active ? "1" : "0");
+        payload.append("show_on", form.show_on);
+        if (form.show_on === "property") payload.append("property_id", String(form.property_id));
+        // Seller / broker: always their own properties (no picker)
+        if (form.show_on === "agent") payload.append("agent_id", String(needsApproval ? user?.id : form.agent_id));
         form.highlights.forEach((value) => payload.append("highlights[]", value));
 
         // image_order[] keeps the on-screen order (first = banner):
@@ -623,8 +659,11 @@ export default function EventForm({ eventId }) {
 
                                 <div>
                                     <label htmlFor="map_url" className={labelClass}>Google Map Location (Optional)</label>
-                                    <input id="map_url" name="map_url" type="url" value={form.map_url} onChange={handleChange}
+                                    <input id="map_url" name="map_url" type="text" value={form.map_url} onChange={handleChange}
                                         placeholder="Paste Google Map Link" className={inputClass} />
+                                    <p className="mb-0 mt-1 text-[11px] text-[#62748E]">
+                                        Map link, embed code or coordinates (e.g. 28.5355, 77.3910) - all work.
+                                    </p>
                                 </div>
                             </div>
 
@@ -677,6 +716,76 @@ export default function EventForm({ eventId }) {
                                     </div>
                                 ))}
                             </div>
+
+                            {/* Where the event shows (property detail pages) */}
+                            <SectionTitle icon={FaBuilding}>Show This Event On</SectionTitle>
+
+                            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                                {SHOW_ON.map((option) => {
+                                    // Seller / broker: "agent" = all their own properties
+                                    const item = needsApproval && option.value === "agent"
+                                        ? { ...option, label: "All my properties", hint: "Events page + detail pages of all your properties." }
+                                        : option;
+                                    const active = form.show_on === item.value;
+
+                                    return (
+                                        <label
+                                            key={item.value}
+                                            className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 transition ${active ? "border-[#E87722] bg-orange-50" : "border-gray-200 hover:border-[#E87722]"}`}
+                                        >
+                                            <input
+                                                type="radio"
+                                                name="show_on"
+                                                value={item.value}
+                                                checked={active}
+                                                onChange={handleChange}
+                                                className="mt-0.5 h-4 w-4 accent-[#E87722]"
+                                            />
+                                            <span>
+                                                <span className="block text-[13px] font-semibold text-[#1A1F36]">{item.label}</span>
+                                                <span className="block text-[11px] text-[#62748E]">{item.hint}</span>
+                                            </span>
+                                        </label>
+                                    );
+                                })}
+                            </div>
+
+                            {form.show_on === "property" && (
+                                <div className="mt-3">
+                                    <label htmlFor="property_id" className={labelClass}>Property<Required /></label>
+                                    <SearchableSelect
+                                        id="property_id"
+                                        name="property_id"
+                                        value={form.property_id}
+                                        options={options.link_properties || []}
+                                        onChange={(value) => setField("property_id", value)}
+                                        placeholder="Select Property"
+                                        searchPlaceholder="Search by property ID, title, city..."
+                                        emptyText="No property found"
+                                        loading={optionsLoading}
+                                        required
+                                    />
+                                </div>
+                            )}
+
+                            {/* Admin / staff pick the seller / broker; seller / broker are always themselves (no dropdown) */}
+                            {form.show_on === "agent" && !needsApproval && (
+                                <div className="mt-3">
+                                    <label htmlFor="agent_id" className={labelClass}>Seller / Broker<Required /></label>
+                                    <SearchableSelect
+                                        id="agent_id"
+                                        name="agent_id"
+                                        value={form.agent_id}
+                                        options={options.link_agents || []}
+                                        onChange={(value) => setField("agent_id", value)}
+                                        placeholder="Select Seller / Broker"
+                                        searchPlaceholder="Search by name..."
+                                        emptyText="No seller / broker found"
+                                        loading={optionsLoading}
+                                        required
+                                    />
+                                </div>
+                            )}
 
                             {/* Images & brochure */}
                             <SectionTitle icon={FaImages}>Images & Brochures</SectionTitle>
@@ -815,6 +924,15 @@ export default function EventForm({ eventId }) {
                                 </div>
                             )}
 
+                            {/* Seller / broker: every change goes to admin again */}
+                            {needsApproval && (
+                                <p className="mb-0 mt-6 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-800">
+                                    {isEdit
+                                        ? "Any change you save will send this event to admin for approval again. It will be hidden from the website until it is approved."
+                                        : "Your event will be shown on the website after admin approval."}
+                                </p>
+                            )}
+
                             {/* Status + confirm */}
                             <div className="mt-6 space-y-3 border-t border-gray-100 pt-5">
                                 <label className="flex cursor-pointer items-center gap-3 text-sm text-[#1A1F36]">
@@ -823,11 +941,26 @@ export default function EventForm({ eventId }) {
                                     Show this event on the website (Active)
                                 </label>
 
-                                <label className="flex cursor-pointer items-start gap-3 text-sm text-[#1A1F36]">
-                                    <input type="checkbox" checked={confirmed}
-                                        onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#E87722]" />
-                                    I confirm that the information provided is accurate and I have the right to post this event.
-                                </label>
+                                <div ref={confirmRef}>
+                                    <label
+                                        className={`flex cursor-pointer items-start gap-3 rounded-lg text-sm text-[#1A1F36] transition ${confirmMissing && !confirmed ? "border border-red-300 bg-red-50 p-2.5" : ""}`}
+                                    >
+                                        <input type="checkbox" checked={confirmed}
+                                            onChange={(e) => {
+                                                setConfirmed(e.target.checked);
+                                                setConfirmMissing(false);
+                                                if (e.target.checked && formError.startsWith("Please confirm")) setFormError("");
+                                            }}
+                                            className="mt-0.5 h-4 w-4 accent-[#E87722]" />
+                                        <span>
+                                            I confirm that the information provided is accurate and I have the right to post this event.
+                                            <span className="text-red-500"> *</span>
+                                        </span>
+                                    </label>
+                                    {confirmMissing && !confirmed && (
+                                        <p className="mb-0 mt-1 text-xs text-red-600">Please tick this box to post the event.</p>
+                                    )}
+                                </div>
                             </div>
 
                             <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FaPlay } from "react-icons/fa";
 
 const ID_PATTERN = /^[\w-]+$/;
@@ -40,6 +40,111 @@ export const adEmbedUrl = (link) => {
 
 const isVideoFile = (link) => /\.(mp4|webm|mov)$/i.test(String(link).split(/[?#]/)[0]);
 
+// ---------- Google AdSense ----------
+const ADSENSE_SCRIPT = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js";
+const ADSENSE_CLIENT = /^ca-pub-\d{6,24}$/;
+const ADSENSE_SLOT = /^\d{4,24}$/;
+// Narrowest AdSense ad (120x600 skyscraper). A thinner box makes Google throw
+// "TagError: No slot size for availableWidth=..." from its own script (cannot be caught),
+// so a box narrower than this never asks for an ad.
+const ADSENSE_MIN_WIDTH = 120;
+
+// Google's script, added once per page (async, like the AdSense code)
+const loadAdsenseScript = (client) => {
+  if (document.querySelector(`script[src^="${ADSENSE_SCRIPT}"]`)) return;
+
+  const script = document.createElement("script");
+  script.async = true;
+  script.src = `${ADSENSE_SCRIPT}?client=${encodeURIComponent(client)}`;
+  script.crossOrigin = "anonymous";
+  document.head.appendChild(script);
+};
+
+/**
+ * One AdSense ad unit, built from the values saved in Admin -> Ads (never admin-typed HTML).
+ * adsense = { client, slot, format?, layout?, layout_key?, full_width_responsive?, width?, height? }
+ * Asks Google for the ad only once the box is on screen with a width (a hidden copy, e.g. the
+ * desktop column on a phone, never asks: AdSense fails on a zero-width box).
+ * Google shows nothing on localhost / a site not approved in AdSense.
+ */
+export function AdSenseUnit({ adsense, className = "" }) {
+  const ref = useRef(null);
+  const valid = Boolean(adsense && ADSENSE_CLIENT.test(adsense.client || "") && ADSENSE_SLOT.test(String(adsense.slot || "")));
+  const fixed = Boolean(adsense?.width && adsense?.height);
+
+  useEffect(() => {
+    const ins = ref.current;
+    if (!valid || !ins) return undefined;
+
+    let pushed = false;
+    const push = () => {
+      if (pushed || ins.getAttribute("data-adsbygoogle-status")) return;
+
+      // Fixed size unit needs its full width; responsive needs at least the smallest ad width.
+      // Too narrow (hidden copy on a phone, thin side column): wait, asked again if the box grows.
+      const needed = fixed ? Number(adsense.width) : ADSENSE_MIN_WIDTH;
+      if ((ins.parentElement?.offsetWidth || 0) < needed) return;
+      pushed = true;
+      loadAdsenseScript(adsense.client);
+      try {
+        (window.adsbygoogle = window.adsbygoogle || []).push({});
+      } catch {
+        // AdSense not ready / blocked by an ad blocker: the box just stays empty
+      }
+    };
+
+    push();
+    if (pushed || typeof ResizeObserver === "undefined") return undefined;
+
+    const observer = new ResizeObserver(push);
+    observer.observe(ins);
+    return () => observer.disconnect();
+  }, [valid, fixed, adsense?.client, adsense?.slot, adsense?.width]);
+
+  if (!valid) return null;
+
+  const style = fixed
+    ? { display: "inline-block", width: `${adsense.width}px`, height: `${adsense.height}px`, maxWidth: "100%" }
+    : { display: "block" };
+
+  return (
+    <div className={`w-full overflow-hidden ${fixed ? "text-center" : ""} ${className}`}>
+      <ins
+        key={`${adsense.client}-${adsense.slot}`}
+        ref={ref}
+        className="adsbygoogle"
+        style={style}
+        data-ad-client={adsense.client}
+        data-ad-slot={String(adsense.slot)}
+        {...(!fixed && adsense.format ? { "data-ad-format": adsense.format } : {})}
+        {...(adsense.layout ? { "data-ad-layout": adsense.layout } : {})}
+        {...(adsense.layout_key ? { "data-ad-layout-key": adsense.layout_key } : {})}
+        {...(!fixed && typeof adsense.full_width_responsive === "boolean"
+          ? { "data-full-width-responsive": String(adsense.full_width_responsive) }
+          : {})}
+      />
+    </div>
+  );
+}
+
+/**
+ * Admin preview of an AdSense ad: the saved values only (a real ad is never loaded in admin:
+ * views there would count as invalid impressions).
+ */
+export function AdsensePlaceholder({ adsense, className = "" }) {
+  if (!adsense) return null;
+
+  return (
+    <div className={`flex aspect-[9/16] w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-gray-300 bg-gray-50 p-3 text-center text-[11px] text-[#62748E] ${className}`}>
+      <span className="text-sm font-bold text-[#283A86]">Google AdSense</span>
+      <span className="break-all">{adsense.client}</span>
+      <span>Slot {adsense.slot}</span>
+      {adsense.width && adsense.height ? <span>{adsense.width} × {adsense.height} px</span> : <span>Responsive{adsense.format ? ` (${adsense.format})` : ""}</span>}
+      <span className="mt-1">Google picks the ad on the live website.</span>
+    </div>
+  );
+}
+
 // Click link: "/web/plans" = page of this website (same tab), "https://..." = other website (new tab).
 // Anything else (javascript:, //host ...) is ignored.
 const clickTarget = (link) => {
@@ -73,6 +178,9 @@ function MainMedia({ ad, className = "", alt = "Advertisement", shape = "tall" }
   const box = `block w-full overflow-hidden rounded-lg bg-black ${className}`;
   // Video embeds / link box: tall = side column, wide = page banner
   const aspect = shape === "wide" ? "aspect-video max-h-[420px]" : "aspect-[9/16]";
+  // Google AdSense unit (sizes itself; Google decides where a click goes)
+  if (ad.adsense) return <AdSenseUnit adsense={ad.adsense} className={className} />;
+
   const target = clickTarget(ad.link_url);
   const label = target ? `${alt} - open link` : undefined;
 
@@ -170,12 +278,15 @@ function useIsDesktop() {
 /**
  * Ad has its own media for phones / tablets (mobile image, mobile video or mobile video link)
  */
-export const hasMobileMedia = (ad) => Boolean(ad?.mobile_image || ad?.mobile_video_file || ad?.mobile_video_url);
+// AdSense ads show on phones too (the same unit, it sizes itself to the screen)
+export const hasMobileMedia = (ad) => Boolean(ad?.adsense || ad?.mobile_image || ad?.mobile_video_file || ad?.mobile_video_url);
 
 /**
  * Phones / tablets media: mobile image, mobile video file or mobile video link (YouTube / Vimeo)
  */
 function MobileMedia({ ad, className = "", alt = "Advertisement" }) {
+  if (ad.adsense) return <AdSenseUnit adsense={ad.adsense} className={className} />;
+
   const target = clickTarget(ad.link_url);
   const label = target ? `${alt} - open link` : undefined;
 
@@ -228,7 +339,8 @@ export default function AdMedia({ ad, className = "", alt = "Advertisement", sha
     <>
       <div className="lg:hidden">{ad.mobile_image ? mobile : null}</div>
       <div className="hidden lg:block">
-        <MainMedia ad={{ ...ad, video_file: null, video_url: ad.image ? null : ad.video_url }} className={className} alt={alt} shape={shape} />
+        {/* AdSense waits for the screen size too (asked once, in the box that really shows) */}
+        <MainMedia ad={{ ...ad, adsense: null, video_file: null, video_url: ad.image ? null : ad.video_url }} className={className} alt={alt} shape={shape} />
       </div>
     </>
   );

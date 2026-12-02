@@ -13,6 +13,7 @@ import { FaPen } from "react-icons/fa";
 import { FaRegTrashCan } from "react-icons/fa6";
 import { FiPlus } from "react-icons/fi";
 import Tmodal from "../../Tmodal/Tmodal";
+import ApprovalBadge from "../PropertyManagement/ApprovalBadge";
 
 // Jan 12, 2025
 export const formatBlogDate = (value) => {
@@ -117,7 +118,7 @@ export default function Listing() {
             setBlogs((previous) =>
                 previous.map((item) =>
                     item.id === blog.id
-                        ? { ...item, is_active: !blog.is_active }
+                        ? { ...item, ...(res?.data?.blog || { is_active: !blog.is_active }) }
                         : item
                 )
             );
@@ -255,6 +256,21 @@ export default function Listing() {
                                     </td>
 
                                     <td className="px-4 py-3 whitespace-nowrap">
+                                        {/* Seller / broker blog waiting for (or turned down by) admin: no Active switch */}
+                                        {blog.approval_status && blog.approval_status !== "approved" ? (
+                                            <div className="max-w-[220px] whitespace-normal">
+                                                <ApprovalBadge status={blog.approval_status} />
+                                                {blog.approval_note && (
+                                                    <p className="mb-0 mt-1 line-clamp-2 text-[11px] text-[#1A1F36]" title={blog.approval_note}>
+                                                        <span className="font-semibold">Admin note: </span>
+                                                        {blog.approval_note}
+                                                    </p>
+                                                )}
+                                                {["rejected", "changes_requested"].includes(blog.approval_status) && (
+                                                    <p className="mb-0 mt-0.5 text-[10px] text-[#62748E]">Update the blog to resubmit it.</p>
+                                                )}
+                                            </div>
+                                        ) : (
                                         <Tooltip content={blog.is_active ? "Click to deactivate" : "Click to activate"}>
                                             <button
                                                 type="button"
@@ -269,6 +285,7 @@ export default function Listing() {
                                                 {blog.is_active ? "Active" : "Inactive"}
                                             </button>
                                         </Tooltip>
+                                        )}
                                     </td>
 
                                     <td className="px-4 py-3 whitespace-nowrap">

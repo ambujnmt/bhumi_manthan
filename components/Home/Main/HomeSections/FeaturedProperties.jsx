@@ -84,7 +84,7 @@ export default function FeaturedProperties({ loading = false, properties = [], n
         <>
             {/* Phones / tablets: same width as other pages (container), ads included.
                 Desktop with ads: wider (full width, 27px each side) so the side ad columns fit */}
-            <section className={`container ${withAds ? "lg:!max-w-none lg:!px-[27px]" : ""} scroll-mt-28`}>
+            <section className={`container ${withAds ? "lg:!max-w-none" : ""} scroll-mt-28`}>
                 {/* Phone: less space above the heading; empty side columns only on lg+ (they made an empty row) */}
                 <div className="grid grid-cols-12 gap-4 mt-6 lg:mt-[60px]">
                     {withAds && <div className="hidden lg:block lg:col-span-1"></div>}
