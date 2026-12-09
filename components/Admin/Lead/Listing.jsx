@@ -20,6 +20,7 @@ const TYPE_TABS = [
     { key: "all", label: "All" },
     { key: "profile", label: "Get Number" },
     { key: "property", label: "Property" },
+    { key: "property_get_number", label: "Property Get Number" },
     { key: "project", label: "Project" },
 ];
 
@@ -27,7 +28,11 @@ const TYPE_BADGES = {
     profile: { label: "Get Number", className: "bg-orange-50 text-[#C2410C]" },
     property: { label: "Property", className: "bg-blue-50 text-blue-700" },
     project: { label: "Project", className: "bg-purple-50 text-purple-700" },
+    property_get_number: { label: "Property Get Number", className: "bg-teal-50 text-teal-700" },
 };
+
+// Property detail "Get Number" leads show the property like property enquiries
+const isPropertyLead = (type) => type === "property" || type === "property_get_number";
 
 const STATUS_STYLES = {
     new: "bg-blue-100 text-blue-800",
@@ -75,7 +80,7 @@ function LeadTarget({ lead, full = false }) {
         title = <p className={`mb-0 ${titleClass}`} title={lead.agent?.name}>{lead.agent?.name || "-"}</p>;
         // Only a seller / broker account is worth showing (admin-listed agents show no role)
         if (["seller", "broker"].includes(lead.agent?.role)) sub = lead.agent.role.charAt(0).toUpperCase() + lead.agent.role.slice(1);
-    } else if (lead.lead_type === "property") {
+    } else if (isPropertyLead(lead.lead_type)) {
         // List shows only the Property ID (opens the property); the name is in the detail popup
         const label = full ? lead.property?.title : lead.property?.property_id || `Property #${lead.property?.id}`;
 
@@ -115,7 +120,7 @@ function LeadForCell({ lead, badge }) {
     if (lead.lead_type === "profile") {
         target = <span className="truncate font-medium text-[#1A1F36]">{lead.agent?.name || "-"}</span>;
         if (["seller", "broker"].includes(lead.agent?.role)) sub = lead.agent.role.charAt(0).toUpperCase() + lead.agent.role.slice(1);
-    } else if (lead.lead_type === "property") {
+    } else if (isPropertyLead(lead.lead_type)) {
         target = lead.property ? (
             <Link
                 href={`/admin/propertyManagement/propertyDetail/${lead.property.id}`}

@@ -59,7 +59,8 @@ export const loadDefaultListings = async () => {
  * 1. initialListings (loaded on server with the page) -> shown in the HTML
  * 2. Last listings from cache -> shown instantly on refresh
  * 3. Otherwise normal lists load right away (no waiting for location)
- * 4. IP location ready (/api/location/detect) -> nearest first ("near you")
+ * 4. IP location ready (/api/location/detect) -> all items, nearest first then farther
+ *    ("near you" when the closest one is within the radius)
  *
  * Section empty near user / no location -> normal list, so sections never go blank.
  *
@@ -124,10 +125,18 @@ export default function useHomeListings(initialListings = null) {
         return () => (promise ||= loadDefaultListings());
       })();
 
-      // Nearby list first, otherwise normal list
+      // API sends every item nearest first, then farther.
+      // "Near You" only when the closest one is within the radius (default 50 km).
+      const nearKm = Number(nearby?.location?.radius_km) || 50;
+      const isNear = (items) => {
+        const distance = list(items)[0]?.distance_km;
+        return distance != null && Number(distance) <= nearKm;
+      };
+
+      // Location-sorted list first, otherwise normal list
       const pick = async (nearbyItems, key) =>
         list(nearbyItems).length > 0
-          ? { items: nearbyItems, nearby: true }
+          ? { items: nearbyItems, nearby: isNear(nearbyItems) }
           : (await defaults())[key];
 
       const [featured, luxury, projects] = await Promise.all([

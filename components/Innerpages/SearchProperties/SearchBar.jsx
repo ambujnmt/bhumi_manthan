@@ -18,7 +18,15 @@ import useSearchFilters, {
 } from "../../../utils/useSearchFilters";
 import useUserLocation from "../../../utils/useUserLocation";
 
-const SUGGEST_DEBOUNCE = 250;
+const SUGGEST_DEBOUNCE = 150;
+
+// Suggestions already fetched (this page visit): same text again -> instant, no request
+const SUGGEST_CACHE_MAX = 100;
+const suggestCache = new Map();
+const rememberSuggest = (key, value) => {
+    if (suggestCache.size >= SUGGEST_CACHE_MAX) suggestCache.delete(suggestCache.keys().next().value);
+    suggestCache.set(key, value);
+};
 
 /**
  * Website search bar (same flow as app search screen)
@@ -141,7 +149,7 @@ export default function SearchBar({ mode = "page", footer = null }) {
     // "" / old key (buy, rent) -> real tab key
     const activeTab = resolveTab(options, type)?.key || "";
 
-    // Home: extra "Property ID" tab (find one property by its ID, any city)
+    // Home + search page: extra "Property ID" tab (find one property by its ID, any city)
     const [idMode, setIdMode] = useState(false);
 
     const changeTab = (key) => {
@@ -190,7 +198,7 @@ export default function SearchBar({ mode = "page", footer = null }) {
                     </button>
                 ))}
 
-                {isHome && options && (
+                {options && (
                     <button
                         type="button"
                         onClick={() => setIdMode(true)}
@@ -373,6 +381,14 @@ function LocalityPicker({ city, type, localities, q, cities = [], onCity, onLoca
             return;
         }
 
+        const cacheKey = JSON.stringify([typed.toLowerCase(), city || "", type || ""]);
+        const cached = suggestCache.get(cacheKey);
+        if (cached) {
+            setResult(cached);
+            setLoading(false);
+            return;
+        }
+
         const controller = new AbortController();
         setLoading(true);
 
@@ -384,7 +400,11 @@ function LocalityPicker({ city, type, localities, q, cities = [], onCity, onLoca
                   }));
 
             request
-                .then((data) => setResult({ ...EMPTY_RESULT, ...data }))
+                .then((data) => {
+                    const next = { ...EMPTY_RESULT, ...data };
+                    rememberSuggest(cacheKey, next);
+                    setResult(next);
+                })
                 .catch(() => {})
                 .finally(() => !controller.signal.aborted && setLoading(false));
         }, SUGGEST_DEBOUNCE);

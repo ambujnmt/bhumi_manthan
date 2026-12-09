@@ -13,11 +13,15 @@ const inputClass =
  * "Get Number": buyer fills name / email / mobile (OTP verified) / message,
  * a Get Number lead is saved (POST /api/leads, same as the mobile app),
  * then the seller / broker number is shown.
+ * The number comes from the lead response (agent.phone): APIs only send it masked before that.
+ * onUnlocked({ phone, contactOf }) - contactOf "agent" | "creator" (user who listed it), phone can be null.
+ * With propertyId it is a "property_get_number" lead for that property (the agent's number, else
+ * the listed-by user's), else for the agentId seller / broker (profile lead).
  *
- *   <GetNumberModal open agentId={12} agentName="Neha Kapoor" phone="98..."
+ *   <GetNumberModal open propertyId={64} agentId={12} agentName="Neha Kapoor"
  *                   defaultMessage="Interested in ..." onClose={...} onUnlocked={(phone) => ...} />
  */
-export default function GetNumberModal({ open, agentId, agentName, phone, defaultMessage = "", onClose, onUnlocked }) {
+export default function GetNumberModal({ open, propertyId, agentId, agentName, defaultMessage = "", onClose, onUnlocked }) {
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [mobile, setMobile] = useState("");
@@ -26,6 +30,7 @@ export default function GetNumberModal({ open, agentId, agentName, phone, defaul
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
     const [done, setDone] = useState(false);
+    const [contacts, setContacts] = useState([]);
 
     // Empty form each time it opens (no auto fill from the logged-in account)
     useEffect(() => {
@@ -38,6 +43,7 @@ export default function GetNumberModal({ open, agentId, agentName, phone, defaul
         setMessage(defaultMessage);
         setError("");
         setDone(false);
+        setContacts([]);
     }, [open, defaultMessage]);
 
     // Close on Escape
@@ -57,7 +63,9 @@ export default function GetNumberModal({ open, agentId, agentName, phone, defaul
 
         if (saving) return;
 
-        if (!agentId || !Number.isInteger(Number(agentId))) {
+        const forProperty = Number.isInteger(Number(propertyId)) && Number(propertyId) > 0;
+
+        if (!forProperty && (!agentId || !Number.isInteger(Number(agentId)))) {
             setError("Unable to contact this seller / broker right now. Please try again later.");
             return;
         }
@@ -86,10 +94,9 @@ export default function GetNumberModal({ open, agentId, agentName, phone, defaul
         setError("");
 
         const response = await submitLead({
-            lead_type: "profile",
-            source: "get_number",
-            agent_id: Number(agentId),
-            agent_name: agentName || null,
+            ...(forProperty
+                ? { lead_type: "property_get_number", source: "property_detail", property_id: Number(propertyId) }
+                : { lead_type: "profile", source: "get_number", agent_id: Number(agentId), agent_name: agentName || null }),
             name: name.trim(),
             email: email.trim(),
             phone: mobile,
@@ -106,8 +113,19 @@ export default function GetNumberModal({ open, agentId, agentName, phone, defaul
             return;
         }
 
+        // One contact: the agent, or the user who listed the property when the agent has no
+        // number (agent.contact_of = "agent" | "creator")
+        const agent = response?.agent;
+        const phone = agent?.phone || null;
+        const contactOf = agent?.contact_of || "agent";
+
+        setContacts(phone ? [{
+            label: contactOf === "creator" ? "Listed by" : agent.type || "Agent",
+            name: agent.name,
+            phone,
+        }] : []);
         setDone(true);
-        onUnlocked?.(phone);
+        onUnlocked?.({ phone, contactOf });
     };
 
     return (
@@ -141,16 +159,21 @@ export default function GetNumberModal({ open, agentId, agentName, phone, defaul
                         <div className="mb-3 text-4xl text-green-500">✓</div>
                         <h4 className="text-lg font-bold text-gray-800">Enquiry Submitted!</h4>
                         <p className="mt-2 text-sm text-gray-500">
-                            Your enquiry has been submitted successfully.{phone ? " You can now call directly:" : ""}
+                            Your enquiry has been submitted successfully.{contacts.length ? " You can now call directly:" : ""}
                         </p>
-                        {phone && (
-                            <a
-                                href={`tel:${phone}`}
-                                className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[var(--primary-color)] px-5 py-3 text-sm font-semibold text-white no-underline hover:text-white"
-                            >
-                                <FiPhone /> {phone}
-                            </a>
-                        )}
+                        {contacts.map((contact) => (
+                            <div key={contact.phone} className="mt-3">
+                                <p className="mb-1 text-xs text-gray-500">
+                                    {contact.label}{contact.name ? `: ${contact.name}` : ""}
+                                </p>
+                                <a
+                                    href={`tel:${contact.phone}`}
+                                    className="inline-flex items-center gap-2 rounded-xl bg-[var(--primary-color)] px-5 py-3 text-sm font-semibold text-white no-underline hover:text-white"
+                                >
+                                    <FiPhone /> {contact.phone}
+                                </a>
+                            </div>
+                        ))}
                         <button
                             type="button"
                             onClick={onClose}

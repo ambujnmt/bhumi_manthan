@@ -22,14 +22,51 @@ export default function AgentCard({ property, onChat }) {
     const [imageFailed, setImageFailed] = useState(false);
 
     // Get Number: phone shown only after the buyer sends an enquiry (lead + OTP),
-    // for this page view only - a page refresh hides it again
-    const [unlocked, setUnlocked] = useState(false);
+    // for this page view only - a page refresh hides it again. The detail API sends
+    // agent_phone + creator.phone masked; the real number comes from the lead response.
+    const [unlocked, setUnlocked] = useState(null); // { phone, contactOf: "agent" | "creator" }
     const [getNumberOpen, setGetNumberOpen] = useState(false);
 
     const creator = property.creator;
     const creatorRole = CREATOR_ROLES[creator?.role];
     const hasAgent = Boolean(property.agent_name);
     const name = property.agent_name || creator?.name;
+
+    // One number (same rule as the lead API): the agent's when it has one,
+    // else the number of the user who listed it
+    const agentHasPhone = hasAgent && Boolean(property.agent_phone);
+    const contactOf = unlocked?.contactOf || (agentHasPhone ? "agent" : "creator");
+    const maskedPhone = contactOf === "agent" ? property.agent_phone : creator?.phone;
+    const realPhone = unlocked?.phone || null;
+
+    // Agent listing: the agent's number on top; a listed-by number goes on the "Listed by" row
+    const mainMasked = !hasAgent || contactOf === "agent" ? maskedPhone : null;
+    const mainReal = mainMasked ? realPhone : null;
+    const listedByMasked = hasAgent && contactOf === "creator" ? maskedPhone : null;
+    const creatorReal = listedByMasked ? realPhone : null;
+    const callPhone = realPhone;
+    const canGetNumber = Boolean(maskedPhone);
+
+    const phoneLink = (masked, real, className) => {
+        if (!masked) return null;
+
+        return unlocked ? (
+            real ? (
+                <a href={`tel:${real}`} className={`${className} no-underline hover:text-[var(--primary-color)]`}>
+                    {real}
+                </a>
+            ) : null
+        ) : (
+            <button
+                type="button"
+                onClick={() => setGetNumberOpen(true)}
+                title="Get the number"
+                className={`${className} font-mono tracking-wide hover:text-[var(--primary-color)]`}
+            >
+                {maskPhone(masked)}
+            </button>
+        );
+    };
 
     const creatorBadges = creator && (
         <>
@@ -78,27 +115,13 @@ export default function AgentCard({ property, onChat }) {
                         </div>
                     )}
                     {details && <p className="mb-1 text-[13px] text-[#62748E]">{details}</p>}
-                    {property.agent_phone && (
-                        unlocked ? (
-                            <a href={`tel:${property.agent_phone}`} className="text-sm font-semibold text-[var(--secondary-color)] no-underline hover:text-[var(--primary-color)]">
-                                {property.agent_phone}
-                            </a>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={() => setGetNumberOpen(true)}
-                                title="Get the number"
-                                className="font-mono text-sm font-semibold tracking-wide text-[var(--secondary-color)] hover:text-[var(--primary-color)]"
-                            >
-                                {maskPhone(property.agent_phone)}
-                            </button>
-                        )
-                    )}
+                    {phoneLink(mainMasked, mainReal, "text-sm font-semibold text-[var(--secondary-color)]")}
                     {hasAgent && creator && (
                         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-gray-100 pt-2 text-[13px] text-[#62748E]">
                             <span>Listed by</span>
                             <span className="break-words font-semibold text-[var(--secondary-color)]">{creator.name}</span>
                             {creatorBadges}
+                            {phoneLink(listedByMasked, creatorReal, "text-[13px] font-semibold text-[var(--secondary-color)]")}
                         </div>
                     )}
                 </div>
@@ -112,11 +135,11 @@ export default function AgentCard({ property, onChat }) {
                 >
                     <BsChatDotsFill size={14} aria-hidden="true" /> Chat
                 </button>
-                {property.agent_phone && (
+                {canGetNumber && (
                     unlocked ? (
-                        <a
-                            href={`tel:${property.agent_phone}`}
-                            className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-[var(--primary-color)] px-5 py-2.5 text-sm font-semibold text-[var(--primary-color)] no-underline transition-colors hover:bg-[var(--primary-color)] hover:text-white sm:flex-none"
+                        callPhone && <a
+                            href={`tel:${callPhone}`}
+                            className="inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[var(--primary-color)] px-4 py-2.5 text-sm font-semibold sm:px-5 text-[var(--primary-color)] no-underline transition-colors hover:bg-[var(--primary-color)] hover:text-white sm:flex-none"
                         >
                             <FaPhoneAlt size={12} aria-hidden="true" /> Call
                         </a>
@@ -124,7 +147,7 @@ export default function AgentCard({ property, onChat }) {
                         <button
                             type="button"
                             onClick={() => setGetNumberOpen(true)}
-                            className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-[var(--primary-color)] px-5 py-2.5 text-sm font-semibold text-[var(--primary-color)] transition-colors hover:bg-[var(--primary-color)] hover:text-white sm:flex-none"
+                            className="inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[var(--primary-color)] px-4 py-2.5 text-sm font-semibold sm:px-5 text-[var(--primary-color)] transition-colors hover:bg-[var(--primary-color)] hover:text-white sm:flex-none"
                         >
                             <FaPhoneAlt size={12} aria-hidden="true" /> Get Number
                         </button>
@@ -135,12 +158,12 @@ export default function AgentCard({ property, onChat }) {
             {/* Get Number enquiry (lead to the seller / broker who listed it) */}
             <GetNumberModal
                 open={getNumberOpen}
+                propertyId={property.id}
                 agentId={creator?.id}
                 agentName={name}
-                phone={property.agent_phone}
                 defaultMessage={property.title ? `I am interested in "${property.title}". Please share the details.` : ""}
                 onClose={() => setGetNumberOpen(false)}
-                onUnlocked={() => setUnlocked(true)}
+                onUnlocked={(phones) => setUnlocked(phones)}
             />
         </div>
     );

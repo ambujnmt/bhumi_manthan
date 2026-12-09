@@ -123,7 +123,7 @@ export default function SellLeadModal({ lead, options, onClose, onSold }) {
                         </p>
                         <p className="mb-0 mt-0.5 text-xs text-[#62748E]">
                             {lead.lead_type === "profile" && `Get Number: ${lead.agent?.name || "-"}`}
-                            {lead.lead_type === "property" && `Property: ${lead.property?.title || "-"}`}
+                            {(lead.lead_type === "property" || lead.lead_type === "property_get_number") && `Property: ${lead.property?.title || "-"}`}
                             {lead.lead_type === "project" && `Project: ${lead.project?.name || "-"}`}
                         </p>
                         {lead.sales?.sold_count > 0 && (

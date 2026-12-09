@@ -342,6 +342,8 @@ export default function AgentDetailModal({
                 // Actual database agent ID
                 agent_id: Number(agentId),
                 agent_name: info.name || null,
+                // Agent key from the agent list: finds the exact agent for the number
+                agent_key: info.key || null,
 
                 name: enquiryName.trim(),
                 email: enquiryEmail.trim(),
@@ -362,8 +364,9 @@ export default function AgentDetailModal({
 
             setEnquirySuccess(true);
 
-            // Lead saved (new or already submitted) -> show the seller / broker number
-            if (info.phone) setUnlockedPhone(info.phone);
+            // Lead saved -> show the seller / broker number from the lead response
+            // (the agent APIs only send it masked)
+            if (response?.agent?.phone) setUnlockedPhone(response.agent.phone);
 
             // Optional callback after successful API submission
             onEnquirySubmit?.({
