@@ -7,6 +7,7 @@ import {
   FiGrid,
   FiList,
   FiChevronDown,
+  FiNavigation,
 } from "react-icons/fi";
 import { MdVerified } from "react-icons/md";
 import { Link } from "@heroui/react";
@@ -123,17 +124,24 @@ export default function SearchPropertiesRightCol() {
         let propertyList = [];
         let isNearby = false;
 
-        // Nearest first when location is known
+        // Location known -> all properties, nearest first then farther
+        let sorted = false;
+
         if (userLocation) {
           const nearbyRes = await getHomeSectionProperties(sectionFilter, null, userLocation)
             .catch(() => null);
 
           propertyList = nearbyRes?.data?.properties || [];
-          isNearby = propertyList.length > 0;
+          sorted = Boolean(nearbyRes?.status);
+
+          // "Near You" only when the closest one is within the radius (default 50 km)
+          const nearKm = Number(nearbyRes?.data?.location?.radius_km) || 50;
+          const closest = propertyList[0]?.distance_km;
+          isNearby = closest != null && Number(closest) <= nearKm;
         }
 
-        // Nothing near user / no location -> full list (no limit)
-        if (!isNearby) {
+        // No location / request failed -> normal full list (no limit)
+        if (!sorted) {
           propertyList = (await getHomeSectionProperties(sectionFilter))?.data?.properties || [];
         }
 
@@ -570,6 +578,9 @@ export default function SearchPropertiesRightCol() {
 
                       <WishlistButton propertyId={property.id} className="absolute right-3 top-3" />
 
+                      {/* Distance from visitor (same as home "Near You" cards) */}
+                      <DistanceBadge km={property.distance_km} />
+
                     </div>
 
                     {/* Content */}
@@ -596,11 +607,6 @@ export default function SearchPropertiesRightCol() {
                         <FiMapPin className="h-3.5 w-3.5" />
 
                         {getLocation(property)}
-                        {formatDistance(property.distance_km) && (
-                          <span className="ml-1 font-medium text-[#E87722]">
-                            · {formatDistance(property.distance_km)}
-                          </span>
-                        )}
                       </p>
 
                       <div className="mb-3 flex items-center gap-4 text-xs text-gray-500">
@@ -692,6 +698,9 @@ export default function SearchPropertiesRightCol() {
                       {/* Admin "Card Badge" */}
                       <PropertyCardBadge property={property} className="absolute left-3 top-10 max-w-[60%]" />
 
+                      {/* Distance from visitor (same as home "Near You" cards) */}
+                      <DistanceBadge km={property.distance_km} />
+
                     </div>
 
                     {/* Content */}
@@ -726,11 +735,6 @@ export default function SearchPropertiesRightCol() {
                           <FiMapPin className="h-3.5 w-3.5" />
 
                           {getLocation(property)}
-                        {formatDistance(property.distance_km) && (
-                          <span className="ml-1 font-medium text-[#E87722]">
-                            · {formatDistance(property.distance_km)}
-                          </span>
-                        )}
                         </p>
 
                         <div className="mb-3 flex items-center gap-4 text-xs text-gray-500">
@@ -795,5 +799,18 @@ export default function SearchPropertiesRightCol() {
 
       </main>
     </>
+  );
+}
+
+// "520 m away" on the card image, bottom-left (same look as home "Featured Properties Near You")
+function DistanceBadge({ km }) {
+  const distance = formatDistance(km);
+
+  if (!distance) return null;
+
+  return (
+    <div className="absolute bottom-[10px] left-[10px] inline-flex items-center gap-1 rounded-md bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white">
+      <FiNavigation size={10} /> {distance}
+    </div>
   );
 }

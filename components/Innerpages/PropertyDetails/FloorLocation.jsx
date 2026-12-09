@@ -11,6 +11,7 @@ import {
     FaBuilding,
     FaPlane,
 } from "react-icons/fa";
+import { propertyAddress as formatAddress } from "./PropertySpecs";
 
 export default function FloorLocation({ property }) {
     if (!property) return null;
@@ -59,13 +60,8 @@ export default function FloorLocation({ property }) {
             item.distance !== ""
     );
 
-    const propertyAddress = [
-        property.location,
-        property.city,
-        property.state,
-    ]
-        .filter(Boolean)
-        .join(", ");
+    // "Gomti Nagar, Lucknow, Uttar Pradesh" (city not repeated)
+    const propertyAddress = formatAddress(property);
 
     return (
         <>

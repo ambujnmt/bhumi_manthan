@@ -45,6 +45,19 @@ export const propertyRules = (property) =>
     });
 
 /**
+ * "Gomti Nagar, Lucknow" + "Lucknow" + "Uttar Pradesh" -> "Gomti Nagar, Lucknow, Uttar Pradesh"
+ * (a part already written earlier is not repeated)
+ */
+export const propertyAddress = (property) =>
+    [property?.location, property?.city, property?.state]
+        .map((part) => String(part || "").trim())
+        .filter(Boolean)
+        .filter((part, index, parts) =>
+            !parts.slice(0, index).some((previous) => previous.toLowerCase().includes(part.toLowerCase()))
+        )
+        .join(", ");
+
+/**
  * Price label + "/ month" for rent ("Monthly Rent (₹)" -> "Monthly Rent")
  */
 export const priceInfo = (property) => {
@@ -156,16 +169,28 @@ export default function PropertySpecs({ property }) {
     if (specs.length === 0) return null;
 
     return (
-        <div className="mt-6 mb-4 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4">
-            {specs.map(({ icon: Icon, label: name, value }) => (
-                <div key={name} className="flex items-center gap-3">
-                    <Icon className="shrink-0 text-[20px] text-[var(--primary-color)]" aria-hidden="true" />
-                    <div className="min-w-0">
-                        <p className="text-[14px] text-[#768198] mb-1">{name}</p>
-                        <p className="text-[16px] font-bold text-[#202D47] mb-0 break-words">{value}</p>
+        <section className="mt-6 mb-4">
+            <div className="mb-3 flex items-center gap-2">
+                <span className="h-5 w-1 rounded-full bg-[var(--primary-color)]" aria-hidden="true" />
+                <h2 className="mb-0 text-lg font-bold text-gray-900">Property Details</h2>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                {specs.map(({ icon: Icon, label: name, value }) => (
+                    <div
+                        key={name}
+                        className="group flex items-center gap-3 rounded-xl border border-gray-100 bg-[#F8FAFC] p-3 transition-colors hover:border-[#f3d9bf] hover:bg-[#fdf3e7]"
+                    >
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-[var(--primary-color)] shadow-sm ring-1 ring-gray-100 transition-transform group-hover:scale-105 group-hover:ring-[#f3d9bf]">
+                            <Icon size={17} aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                            <p className="mb-0.5 text-[12px] leading-tight text-[#768198]">{name}</p>
+                            <p className="mb-0 break-words text-[15px] font-bold leading-snug text-[#202D47]">{value}</p>
+                        </div>
                     </div>
-                </div>
-            ))}
-        </div>
+                ))}
+            </div>
+        </section>
     );
 }

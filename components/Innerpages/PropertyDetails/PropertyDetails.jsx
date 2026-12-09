@@ -8,7 +8,7 @@ import SimilarProperties from './SimilarProperties';
 import PropertyEvents from './PropertyEvents';
 import PropertySideForm from './PropertySideForm';
 import AgentCard from './AgentCard';
-import PropertySpecs, { priceInfo } from './PropertySpecs';
+import PropertySpecs, { priceInfo, propertyAddress } from './PropertySpecs';
 import TopAgents from '../../Home/Main/HomeSections/TopAgents';
 import { resolveVideo } from './PropertyVideo';
 import WishlistButton from '../../Common/WishlistButton';
@@ -18,6 +18,8 @@ import { FaVectorSquare, FaCompass, FaFileSignature, FaCouch } from "react-icons
 import { FaHome, FaChevronRight, FaArrowLeft } from "react-icons/fa";
 import { MdRealEstateAgent, MdApartment, MdVerified } from "react-icons/md";
 import { BsChatDotsFill } from "react-icons/bs";
+import { FiMapPin } from "react-icons/fi";
+import { formatPropertyPrice } from "@/utils/formatPrice";
 import PropertyDescription from './PropertyDescription';
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -35,6 +37,125 @@ import MetaTags from "../../Head/MetaTags";
 import { buildPropertySeo } from "@/utils/seo";
 import SideAds from "../../Common/Ads/SideAds";
 import { openLogin } from "../../../utils/loginPopup";
+
+const inr = (value) =>
+    Number(value).toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+const positive = (value) => value !== null && value !== undefined && value !== "" && Number(value) > 0;
+
+// Price box: big short price (₹1.25 Cr), full amount, price per sq. ft., deposit / maintenance, address
+function PriceCard({ property }) {
+    const { label, perMonth } = priceInfo(property);
+    const hasPrice = positive(property.price);
+    const shortPrice = formatPropertyPrice(property.price);
+    const fullPrice = hasPrice ? inr(property.price) : null;
+    const address = propertyAddress(property);
+
+    // Sale only: saved price per sq. ft. is already in the Property Details grid -> show the worked-out one only
+    const perSqft = !perMonth && hasPrice && !positive(property.price_per_sqft) && positive(property.super_area)
+        ? Math.round(Number(property.price) / Number(property.super_area))
+        : null;
+
+    const extras = [
+        perSqft && { label: "Price per sq. ft.", value: `${inr(perSqft)}` },
+        positive(property.security_deposit) && { label: "Security Deposit", value: inr(property.security_deposit) },
+        positive(property.maintenance_charges) && { label: "Maintenance", value: `${inr(property.maintenance_charges)} / month` },
+    ].filter(Boolean);
+
+    return (
+        <div className="mt-3 overflow-hidden rounded-xl border border-[#f3d9bf] bg-gradient-to-r from-[#fdf3e7] via-[#fffaf5] to-white">
+            <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                <div className="min-w-0">
+                    <div className="mb-1 flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold uppercase tracking-wide text-[#768198]">{label}</span>
+                        {property.listing_type && (
+                            <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[var(--secondary-color)] ring-1 ring-[#f3d9bf]">
+                                For {property.listing_type}
+                            </span>
+                        )}
+                    </div>
+
+                    <p className="mb-0 flex flex-wrap items-baseline gap-x-2 text-[30px] font-bold leading-tight text-[var(--primary-color)] sm:text-[34px]">
+                        {shortPrice}
+                        {hasPrice && perMonth && <span className="text-base font-medium text-[#62748E]">/ month</span>}
+                    </p>
+
+                    {/* Full amount when the big one is short (₹1.25 Cr -> ₹1,25,00,000) */}
+                    {fullPrice && fullPrice.replace(/\s/g, "") !== shortPrice.replace(/\s/g, "") && (
+                        <p className="mb-0 mt-0.5 text-sm text-[#62748E]">{fullPrice}</p>
+                    )}
+                </div>
+
+                {extras.length > 0 && (
+                    <div className="flex flex-wrap gap-2 sm:justify-end">
+                        {extras.map((item) => (
+                            <div key={item.label} className="rounded-lg bg-white px-3 py-2 shadow-sm ring-1 ring-gray-100">
+                                <p className="mb-0 text-[11px] text-[#768198]">{item.label}</p>
+                                <p className="mb-0 text-sm font-bold text-[#202D47]">{item.value}</p>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+
+            {address && (
+                <div className="flex items-center gap-1.5 border-t border-[#f3d9bf] bg-white/60 px-4 py-2.5 text-sm text-[#62748E] sm:px-5">
+                    <FiMapPin className="shrink-0 text-[var(--primary-color)]" aria-hidden="true" />
+                    <span className="line-clamp-1">{address}</span>
+                </div>
+            )}
+        </div>
+    );
+}
+
+// Badges + "Posted on", title with Compare / Wishlist, price card.
+// Rendered once for phones (under the photos) and once for tablet / desktop (main column); only one is visible.
+function TitleBlock({ property, headingLevel: Heading = "h2" }) {
+    return (
+        <>
+            {/* Badges + posted date */}
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-2">
+                    {property.configuration && (
+                        <span className="rounded-md bg-[#FFECD3] px-2.5 py-1 text-xs font-semibold uppercase text-[var(--primary-color)]">
+                            {property.configuration}
+                        </span>
+                    )}
+                    {property.status && (
+                        <span className="rounded-md bg-[#F3F7FC] px-2.5 py-1 text-xs font-semibold uppercase text-emerald-500">
+                            {property.status}
+                        </span>
+                    )}
+                </div>
+                {property.created_at && (
+                    <p className="mb-0 whitespace-nowrap text-[12px] text-[#768198]">
+                        Posted on{" "}
+                        <span className="font-semibold text-[#202D47]">
+                            {new Date(property.created_at).toLocaleDateString("en-IN", {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                            })}
+                        </span>
+                    </p>
+                )}
+            </div>
+
+            {/* Title + Compare / Wishlist (phones: buttons under the title, so the title gets the full width) */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <Heading className="mb-0 text-[22px] font-bold leading-snug text-[var(--text-color1)] sm:text-[28px]">
+                    {property.title}
+                </Heading>
+                <div className="flex shrink-0 items-center gap-2">
+                    <CompareButton propertyId={property.id} />
+                    <WishlistButton propertyId={property.id} className="h-10 w-10 border border-gray-200" />
+                </div>
+            </div>
+
+            {/* Price */}
+            <PriceCard property={property} />
+        </>
+    );
+}
 
 // "Property ID: PROP-XXXX" pill in the breadcrumb (no copy button; the ID text can still be selected).
 function PropertyIdBadge({ id }) {
@@ -211,7 +332,7 @@ export default function PropertyDetails({ clientSeo = false, onEvents }) {
             <section>
                 {/* Breadcrumb section */}
                 <div className="container">
-                    <div className="my-[40px] flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="my-6 flex flex-col gap-3 sm:my-[40px] sm:flex-row sm:items-center sm:justify-between">
                         {/* Breadcrumb */}
                         <nav aria-label="Breadcrumb">
                             <ol className="flex flex-wrap items-center gap-1.5 text-[13px]">
@@ -256,14 +377,14 @@ export default function PropertyDetails({ clientSeo = false, onEvents }) {
                                             <PropertyIdBadge id={property.property_id} />
                                         </li>
 
-                                        <li aria-hidden="true">
+                                        <li aria-hidden="true" className="hidden sm:list-item">
                                             <FaChevronRight className="text-[9px] text-gray-400" />
                                         </li>
                                     </>
                                 )}
 
-                                {/* Current Page */}
-                                <li aria-current="page">
+                                {/* Current Page (phones: hidden, the title is right below the photos) */}
+                                <li aria-current="page" className="hidden sm:list-item">
                                     <span className="flex items-center gap-2 rounded-full bg-[var(--secondary-color)] px-3.5 py-1.5 font-semibold text-white shadow-md">
                                         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--primary-color)] text-white">
                                             <MdApartment className="text-[12px]" />
@@ -285,7 +406,7 @@ export default function PropertyDetails({ clientSeo = false, onEvents }) {
                     </div>
 
                     {/* Accent line */}
-                    <div className="-mt-6 mb-6 h-[3px] w-full rounded-full bg-gradient-to-r from-[var(--primary-color)] via-[var(--primary-color)]/30 to-transparent" />
+                    <div className="-mt-3 mb-5 h-[3px] sm:-mt-6 sm:mb-6 w-full rounded-full bg-gradient-to-r from-[var(--primary-color)] via-[var(--primary-color)]/30 to-transparent" />
                 </div>
                 {/* // Breadcrumb section */}
 
@@ -298,6 +419,12 @@ export default function PropertyDetails({ clientSeo = false, onEvents }) {
                         {/* Slider section */}
                         <div className="xl:col-span-8 lg:col-span-8 md:col-span-8 col-span-12">
                             <PropertyImageSlider images={propertyImages} video={resolveVideo(property)} title={property.title} />
+
+                            {/* Phones: title + price right under the photos (before the enquiry form) */}
+                            <div className="mt-5 md:hidden">
+                                {/* h2 here: the page's one h1 is the tablet / desktop copy */}
+                                <TitleBlock property={property} headingLevel="h2" />
+                            </div>
 
                             {/* highlights */}
                             <section className="w-full mt-[30px]">
@@ -403,71 +530,23 @@ export default function PropertyDetails({ clientSeo = false, onEvents }) {
                 {/* // Overview Tab */}
 
 
-                {/* Property description */}
-                <PropertyDescription property={property} />
-                {/* // Property description */}
-
-
                 <div className="min-h-screen bg-white">
                     <div className="container py-8">
                         <div className="flex flex-col gap-8 lg:flex-row">
                             {/* ---------------- Main Content ---------------- */}
                             <div className="flex-1">
-                                {/* Top badges + actions */}
-                                <div className="mb-3 flex items-start justify-between">
-                                    <div className="flex flex-wrap gap-2">
-                                        <span className="rounded-md text-[var(--primary-color)] px-2.5 py-1 text-xs font-semibold bg-[#FFECD3] uppercase">
-                                            {property.configuration}
-                                        </span>
-                                        <span className="rounded-md bg-[#F3F7FC] px-2.5 py-1 text-xs font-semibold text-emerald-500 uppercase">
-                                            {property.status}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <p className="mb-0 text-[#768198] text-[12px]">     {property.created_at
-                                            ? new Date(property.created_at).toLocaleDateString(
-                                                "en-IN",
-                                                {
-                                                    day: "numeric",
-                                                    month: "short",
-                                                    year: "numeric",
-                                                }
-                                            )
-                                            : "Date unavailable"}</p>
-                                    </div>
+                                {/* Badges, title, Compare / Wishlist, price (phones: shown right under the photos instead) */}
+                                <div className="hidden md:block">
+                                    <TitleBlock property={property} headingLevel="h1" />
                                 </div>
-
-                                {/* Title + location */}
-                                <div className="flex items-start justify-between gap-3">
-                                    <h1 className="text-[28px] font-bold text-[var(--text-color1)]">
-                                        {property.title}
-                                    </h1>
-                                    <WishlistButton propertyId={property.id} className="h-10 w-10 border border-gray-200" />
-                                </div>
-
-                                {/* Price */}
-                                <div className="mt-2">
-                                    <p className="mb-0 text-xs font-semibold uppercase tracking-wide text-[#768198]">{priceInfo(property).label}</p>
-                                    <p className="text-3xl font-bold text-[var(--primary-color)]">    {property.price != null
-                                        ? Number(property.price).toLocaleString("en-IN", {
-                                            style: "currency",
-                                            currency: "INR",
-                                            maximumFractionDigits: 0,
-                                        }) + (priceInfo(property).perMonth ? " / month" : "")
-                                        : "Price on Request"}</p>
-                                    <p className="mt-1 text-sm text-[#62748E]">
-                                        {[property.location, property.city, property.state]
-                                            .filter(Boolean)
-                                            .join(", ")}
-                                    </p>
-                                </div>
-
-                                <CompareButton propertyId={property.id} />
 
                                 {/* Specs: only the fields of this property type (same rules as admin form) */}
                                 <PropertySpecs property={property} />
 
                                 <AgentCard property={property} onChat={contactSeller} />
+
+                                {/* About this property (description + highlights) */}
+                                <PropertyDescription property={property} />
 
 
                                 {/* <AboutPropertyDetail /> */}
