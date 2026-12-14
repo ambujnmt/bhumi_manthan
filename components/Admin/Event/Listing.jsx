@@ -11,6 +11,7 @@ import AddedBy from "../AddedBy";
 import ApprovalBadge from "../PropertyManagement/ApprovalBadge";
 import { useAdminPermission } from "../../../utils/adminPermissions";
 import { getAdminEvents, deleteAdminEvent } from "../../../utils/fetchApi";
+import Pagination from "../../Common/Pagination";
 import { showToast } from "../../../store/toast";
 import Tmodal from "../../Tmodal/Tmodal";
 import {
@@ -27,6 +28,9 @@ const EVENT_FALLBACK_IMAGE = "/assets/img/blog-img1.png";
 
 // All events in one call; filter + search happen here (same as Contact Messages)
 const PER_PAGE = 200;
+
+// Cards shown per page
+const CARDS_PER_PAGE = 30;
 
 const FILTERS = {
     all: () => true,
@@ -77,7 +81,14 @@ export default function Listing() {
     // Placeholder cards only on the very first load (nothing cached yet)
     const [loading, setLoading] = useState(() => !readEventsCache());
     const [search, setSearch] = useState("");
+    const [page, setPage] = useState(1);
+
     const [filter, setFilter] = useState("all");
+
+    // New filter / search -> back to page 1
+    useEffect(() => {
+        setPage(1);
+    }, [filter, search]);
 
     // Delete Modal
     const [selectedEvent, setSelectedEvent] = useState(null);
@@ -146,6 +157,15 @@ export default function Listing() {
         ].some((value) => String(value || "").toLowerCase().includes(term));
     });
 
+    const totalPages = Math.max(1, Math.ceil(visibleEvents.length / CARDS_PER_PAGE));
+    const currentPage = Math.min(page, totalPages);
+    const pageEvents = visibleEvents.slice((currentPage - 1) * CARDS_PER_PAGE, currentPage * CARDS_PER_PAGE);
+
+    const changePage = (next) => {
+        setPage(next);
+        document.getElementById("admin-event-cards")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
     return (
         <div>
             <PageTitle
@@ -180,7 +200,7 @@ export default function Listing() {
                 </div>
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <input
+                    <input autoComplete="off" name="search_query" type="search"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder="Search title, organizer, city..."
@@ -215,8 +235,9 @@ export default function Listing() {
                     ))}
                 </div>
             ) : visibleEvents.length > 0 ? (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {visibleEvents.map((event) => {
+                <>
+                <div id="admin-event-cards" className="grid scroll-mt-4 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {pageEvents.map((event) => {
                         const [statusLabel, statusClass] = statusOf(event, now);
 
                         return (
@@ -360,6 +381,16 @@ export default function Listing() {
                         );
                     })}
                 </div>
+
+                {/* 30 cards per page (hidden when there is only one page) */}
+                <Pagination
+                    page={currentPage}
+                    totalPages={totalPages}
+                    onChange={changePage}
+                    label="Event pages"
+                    className="mt-6 justify-center"
+                />
+                </>
             ) : (
                 <div className="rounded-xl bg-white py-10 text-center text-gray-500 shadow">
                     No events found.

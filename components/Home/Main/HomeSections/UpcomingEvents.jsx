@@ -7,7 +7,7 @@ import useNow from "../../../../utils/useNow";
 import EventCard from "../../../Innerpages/Events/EventCard";
 import { isEventLive, splitEvents } from "../../../Innerpages/Events/eventUtils";
 
-const MAX_ON_HOME = 3;
+const MAX_ON_HOME = 6;
 
 /**
  * Home "Upcoming Property Events": same as properties, events near the visitor
@@ -31,22 +31,16 @@ export default function UpcomingEvents() {
         const fetchEvents = async () => {
             try {
                 // Near user first (old API ignores location and has no data.location -> not "near you")
-                const nearRes = location ? await getEvents(20, location).catch(() => null) : null;
+                const nearRes = location ? await getEvents(50, location).catch(() => null) : null;
                 const near = nearRes?.data?.location ? upcomingOf(nearRes) : [];
 
-                if (near.length > 0) {
-                    if (active) {
-                        setEvents(near);
-                        setNearby(true);
-                    }
-                    return;
-                }
-
-                const all = upcomingOf(await getEvents(20));
+                // Fewer nearby events than the home slots -> fill the rest with other upcoming events
+                const all = near.length >= MAX_ON_HOME ? [] : upcomingOf(await getEvents(50));
+                const nearIds = new Set(near.map((event) => event.id));
 
                 if (active) {
-                    setEvents(all);
-                    setNearby(false);
+                    setEvents([...near, ...all.filter((event) => !nearIds.has(event.id))]);
+                    setNearby(near.length > 0);
                 }
             } catch (error) {
                 console.error("Failed to fetch events:", error);

@@ -7,7 +7,11 @@ import {
     FaBuilding,
     FaCalendarAlt,
     FaClock,
+    FaEnvelope,
     FaExternalLinkAlt,
+    FaHourglassHalf,
+    FaPhoneAlt,
+    FaUserTie,
     FaFilePdf,
     FaMapMarkerAlt,
     FaPen,
@@ -46,6 +50,43 @@ const formatDateTime = (value) =>
             minute: "2-digit",
         })
         : "-";
+
+// Approval colours (same idea as property approval)
+const APPROVAL_STYLE = {
+    approved: "bg-green-50 text-green-700 border-green-200",
+    pending: "bg-amber-50 text-amber-700 border-amber-200",
+    rejected: "bg-red-50 text-red-700 border-red-200",
+    changes_requested: "bg-blue-50 text-blue-700 border-blue-200",
+};
+
+const titleCase = (value) => String(value || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+// Upcoming / Ongoing / Completed from the dates (today in the visitor's time)
+const eventStatus = (event) => {
+    if (!event?.event_date) return null;
+    const today = new Date().toISOString().slice(0, 10);
+    const end = event.end_date || event.event_date;
+    if (today < event.event_date) {
+        const days = Math.ceil((new Date(event.event_date) - new Date(today)) / 86400000);
+        return { label: "Upcoming", note: days === 1 ? "Starts tomorrow" : `Starts in ${days} days`, style: "bg-blue-50 text-blue-700" };
+    }
+    if (today <= end) return { label: "Ongoing", note: "Happening now", style: "bg-green-50 text-green-700" };
+    return { label: "Completed", note: "Event is over", style: "bg-gray-100 text-gray-600" };
+};
+
+const eventDays = (event) => {
+    if (!event?.event_date) return 0;
+    const end = event.end_date || event.event_date;
+    return Math.round((new Date(end) - new Date(event.event_date)) / 86400000) + 1;
+};
+
+// Label + value row for the side cards
+const Row = ({ label, children }) => (
+    <div className="flex items-start justify-between gap-3 border-b border-gray-50 py-2 text-sm last:border-0">
+        <span className="shrink-0 text-gray-500">{label}</span>
+        <span className="min-w-0 break-words text-right font-medium text-gray-800">{children}</span>
+    </div>
+);
 
 // Registrations / enquiries sent from this event's page on the website
 const Registrations = ({ items }) => {
@@ -152,6 +193,10 @@ export default function Detail() {
     }, [router.isReady, id, fetchEvent]);
 
     const images = event?.images?.length ? event.images : event?.image ? [{ url: event.image }] : [];
+    const status = eventStatus(event);
+    const days = eventDays(event);
+    const highlights = [...(event?.highlight_labels || []), ...(event?.highlight_other ? [event.highlight_other] : [])];
+    const approval = event?.approval_status || "approved";
 
     return (
         <div className="pb-5">
@@ -165,12 +210,12 @@ export default function Detail() {
             />
 
             {loading ? (
-                <div className="mt-5 flex min-h-60 items-center justify-center gap-3 rounded-lg border border-gray-200 bg-white">
+                <div className="mt-[20px] flex min-h-60 items-center justify-center gap-3 rounded-lg border border-gray-200 bg-white">
                     <Spinner size="md" color="warning" />
                     <span className="text-sm text-gray-500">Loading event...</span>
                 </div>
             ) : error || !event ? (
-                <div className="mt-5 rounded-lg border border-gray-200 bg-white p-5">
+                <div className="mt-[20px] rounded-lg border border-gray-200 bg-white p-5">
                     <p className="text-sm text-red-600">{error || "Event details not found."}</p>
 
                     <button
@@ -182,7 +227,7 @@ export default function Detail() {
                     </button>
                 </div>
             ) : (
-                <div className="mt-5 grid grid-cols-12 gap-5">
+                <div className="mt-[20px] grid grid-cols-12 gap-5">
                     <div className="col-span-12 overflow-hidden rounded-lg border border-gray-200 bg-white xl:col-span-8">
                         {/* Images */}
                         {images.length > 0 && (
@@ -215,11 +260,17 @@ export default function Detail() {
                         <div className="p-4 sm:p-5">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
-                                    {event.event_type_label && (
-                                        <span className="rounded bg-orange-50 px-2 py-0.5 text-xs font-semibold text-[#E87722]">
-                                            {event.event_type_label}
-                                        </span>
-                                    )}
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        {event.event_type_label && (
+                                            <span className="rounded bg-orange-50 px-2 py-0.5 text-xs font-semibold text-[#E87722]">
+                                                {event.event_type_label}
+                                            </span>
+                                        )}
+                                        {status && (
+                                            <span className={`rounded px-2 py-0.5 text-xs font-semibold ${status.style}`}>{status.label}</span>
+                                        )}
+                                        <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">ID #{event.id}</span>
+                                    </div>
                                     <h2 className="mt-2 text-xl font-semibold text-[#1A1F36] sm:text-2xl">{event.title}</h2>
                                     {event.organizer_name && (
                                         <p className="mt-1 text-sm text-gray-600">
@@ -227,6 +278,7 @@ export default function Detail() {
                                             {event.brand_name && <> · {event.brand_name}</>}
                                         </p>
                                     )}
+
                                 </div>
 
                                 <div className="flex items-center gap-2">
@@ -256,10 +308,41 @@ export default function Detail() {
                                     {formatEventTime(event.start_time)} - {formatEventTime(event.end_time)}
                                 </InfoItem>
 
+                                <InfoItem icon={FaHourglassHalf} label="Duration / Status">
+                                    {days ? `${days} ${days === 1 ? "day" : "days"}` : "-"}
+                                    {status && <p className="mt-0.5 text-xs font-normal text-gray-500">{status.note}</p>}
+                                </InfoItem>
+
+                                <InfoItem icon={FaUserTie} label="Organizer / Brand">
+                                    {event.organizer_name || "-"}
+                                    {event.brand_name && <p className="mt-0.5 text-xs font-normal text-gray-500">Brand: {event.brand_name}</p>}
+                                </InfoItem>
+
+                                <InfoItem icon={FaPhoneAlt} label="Contact Phone">
+                                    {event.contact_phone ? (
+                                        <a href={`tel:+91${event.contact_phone}`} className="text-gray-800 no-underline hover:text-[#E87722]">
+                                            +91 {event.contact_phone}
+                                        </a>
+                                    ) : "-"}
+                                </InfoItem>
+
+                                <InfoItem icon={FaEnvelope} label="Contact Email">
+                                    {event.contact_email ? (
+                                        <a href={`mailto:${event.contact_email}`} className="text-gray-800 no-underline hover:text-[#E87722]">
+                                            {event.contact_email}
+                                        </a>
+                                    ) : "-"}
+                                </InfoItem>
+
                                 <InfoItem icon={FaMapMarkerAlt} label="Venue">
                                     {event.location || "-"}
                                     {event.address && <p className="mt-0.5 text-xs font-normal text-gray-500">{event.address}</p>}
                                     {eventCityState(event) && <p className="mt-0.5 text-xs font-normal text-gray-500">{eventCityState(event)}</p>}
+                                    {event.latitude && event.longitude && (
+                                        <p className="mt-0.5 text-xs font-normal text-gray-500">
+                                            Lat / Lng: {Number(event.latitude).toFixed(5)}, {Number(event.longitude).toFixed(5)}
+                                        </p>
+                                    )}
                                     <a
                                         href={mapUrl(event)}
                                         target="_blank"
@@ -279,9 +362,9 @@ export default function Detail() {
                                 </InfoItem>
 
                                 <InfoItem icon={FaTag} label="Key Highlights">
-                                    {event.highlight_labels?.length ? (
+                                    {highlights.length ? (
                                         <div className="flex flex-wrap gap-1.5">
-                                            {event.highlight_labels.map((label) => (
+                                            {highlights.map((label) => (
                                                 <span key={label} className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-normal">
                                                     {label}
                                                 </span>
@@ -304,8 +387,47 @@ export default function Detail() {
 
                     <aside className="col-span-12 space-y-5 xl:col-span-4">
                         <div className="rounded-lg border border-gray-200 bg-white p-4">
+                            <div className="mb-2 flex items-center justify-between gap-2">
+                                <h3 className="mb-0 text-sm font-semibold text-[#283A86]">Approval</h3>
+                                <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${APPROVAL_STYLE[approval] || APPROVAL_STYLE.pending}`}>
+                                    {titleCase(approval)}
+                                </span>
+                            </div>
+                            {event.approval_note && (
+                                <p className="mb-2 whitespace-pre-line rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                                    Note: {event.approval_note}
+                                </p>
+                            )}
+                            <Row label="Submitted">{formatDateTime(event.submitted_at)}</Row>
+                            <Row label="Reviewed">{formatDateTime(event.reviewed_at)}</Row>
+                            <Row label="Reviewed by">
+                                {event.reviewer ? `${event.reviewer.name || event.reviewer.email}` : event.reviewed_by ? `User #${event.reviewed_by}` : "-"}
+                            </Row>
+                            {event.hidden_by_owner_status && (
+                                <p className="mb-0 mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                                    Hidden on the website because the owner&apos;s account is blocked / inactive.
+                                </p>
+                            )}
+                        </div>
+
+                        <div className="rounded-lg border border-gray-200 bg-white p-4">
+                            <h3 className="mb-1 text-sm font-semibold text-[#283A86]">Record</h3>
+                            <Row label="Event ID">#{event.id}</Row>
+                            <Row label="Slug"><span className="font-mono text-xs">{event.slug || "-"}</span></Row>
+                            <Row label="Visible">{event.is_active ? "Yes (Active)" : "No (Inactive)"}</Row>
+                            <Row label="Images">{images.length}</Row>
+                            <Row label="Registrations">{(event.registrations || []).length}</Row>
+                            <Row label="Created">{formatDateTime(event.created_at)}</Row>
+                            <Row label="Last updated">{formatDateTime(event.updated_at)}</Row>
+                        </div>
+
+                        <div className="rounded-lg border border-gray-200 bg-white p-4">
                             <h3 className="mb-3 text-sm font-semibold text-[#283A86]">Added By</h3>
-                            <AddedBy creator={event.creator} />
+                            {event.creator ? (
+                                <AddedBy creator={event.creator} />
+                            ) : (
+                                <p className="mb-0 text-sm text-gray-500">Admin panel (no seller / broker)</p>
+                            )}
                         </div>
 
                         <div className="rounded-lg border border-gray-200 bg-white p-4">

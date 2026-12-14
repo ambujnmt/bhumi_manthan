@@ -17,11 +17,13 @@ import {
     FaUsers,
     FaChevronRight, // <-- add
 } from "react-icons/fa";
-import { getEvents } from "../../../utils/fetchApi";
+import { getEvents, getStates } from "../../../utils/fetchApi";
+import SearchableSelect from "../../Admin/PropertyManagement/SearchableSelect";
 import useUserLocation from "../../../utils/useUserLocation";
 import useNow from "../../../utils/useNow";
 import LiveBadge from "../../Common/LiveBadge";
 import EventCard from "./EventCard";
+import Pagination from "../../Common/Pagination";
 import PageBannerImage from "../../Common/PageBannerImage";
 import {
     eventCityState,
@@ -32,6 +34,7 @@ import {
     parseEventDate,
     splitEvents,
 } from "./eventUtils";
+import EventImage from "./EventImage";
 import SideAds from "../../Common/Ads/SideAds";
 
 const NAVY = "#12305F";
@@ -140,8 +143,8 @@ function FeaturedEvent({ event, index = 0 }) {
             style={{ background: `linear-gradient(120deg, ${NAVY} 0%, #1B4380 100%)` }}
         >
             <NextLink href={href} className="relative col-span-12 block h-64 overflow-hidden sm:h-80 lg:col-span-6 lg:h-auto lg:min-h-[420px]">
-                <img
-                    src={event.image || "/assets/img/blog-img1.png"}
+                <EventImage
+                    src={event.image}
                     alt={event.title}
                     className="absolute inset-0 h-full w-full object-cover transition duration-500 hover:scale-105"
                 />
@@ -246,6 +249,10 @@ function EmptyState({ title, text, onReset }) {
     );
 }
 
+// All events come in one call (filters work in the browser); the list shows 30 per page
+export const EVENTS_LIMIT = 500;
+const PER_PAGE = 30;
+
 // initialEvents: loaded on server (pages/web/events), null = load in browser
 export default function EventList({ initialEvents = null, initialBanner }) {
     const [events, setEvents] = useState(initialEvents ?? []);
@@ -253,15 +260,22 @@ export default function EventList({ initialEvents = null, initialBanner }) {
 
     const [tab, setTab] = useState("upcoming");
     const [search, setSearch] = useState("");
+    const [stateName, setStateName] = useState("");
     const [city, setCity] = useState("");
     const [type, setType] = useState("");
+    const [page, setPage] = useState(1);
+
+    // New tab / filter -> back to page 1
+    useEffect(() => {
+        setPage(1);
+    }, [tab, search, stateName, city, type]);
 
     useEffect(() => {
         if (initialEvents !== null) return;
 
         const fetchEvents = async () => {
             try {
-                const res = await getEvents(50);
+                const res = await getEvents(EVENTS_LIMIT);
                 setEvents(res?.data?.events ?? []);
             } catch (error) {
                 console.error("Failed to fetch events:", error);
@@ -282,7 +296,7 @@ export default function EventList({ initialEvents = null, initialBanner }) {
 
         let active = true;
 
-        getEvents(50, location)
+        getEvents(EVENTS_LIMIT, location)
             .then((res) => {
                 if (!active) return;
 
@@ -303,10 +317,61 @@ export default function EventList({ initialEvents = null, initialBanner }) {
     const now = useNow(30000);
 
     // Filter options from the events themselves
+    const states = useMemo(
+        () => [...new Set(events.map((event) => event.state).filter(Boolean))].sort(),
+        [events]
+    );
+
     const cities = useMemo(
         () => [...new Set(events.map((event) => event.city).filter(Boolean))].sort(),
         [events]
     );
+
+    // All states & cities (master list), searchable; event states / cities are added too
+    const [stateList, setStateList] = useState([]);
+
+    useEffect(() => {
+        let cancelled = false;
+        getStates(true, true)
+            .then((res) => {
+                const list = res?.data?.states || res?.data || [];
+                if (!cancelled && Array.isArray(list)) setStateList(list);
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+    const uniqueSorted = (values) => {
+        const map = new Map();
+        values.filter(Boolean).forEach((value) => {
+            const key = String(value).trim().toLowerCase();
+            if (key && !map.has(key)) map.set(key, String(value).trim());
+        });
+        return [...map.values()].sort((a, b) => a.localeCompare(b));
+    };
+
+    const stateOptions = useMemo(
+        () => [
+            { value: "", label: "All States" },
+            ...uniqueSorted([...stateList.map((item) => item.name), ...states]).map((name) => ({ value: name, label: name })),
+        ],
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [stateList, states]
+    );
+
+    // City list follows the chosen state
+    const cityOptions = useMemo(() => {
+        const master = stateList
+            .filter((item) => !stateName || same(item.name, stateName))
+            .flatMap((item) => (item.cities || []).map((cityItem) => cityItem.name));
+        const fromEvents = events.filter((event) => !stateName || same(event.state, stateName)).map((event) => event.city);
+
+        return [{ value: "", label: "All Cities" }, ...uniqueSorted([...master, ...fromEvents]).map((name) => ({ value: name, label: name }))];
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [stateList, events, stateName]);
 
     const types = useMemo(() => {
         const map = new Map();
@@ -341,13 +406,14 @@ export default function EventList({ initialEvents = null, initialBanner }) {
     }, [events, distances, now]);
 
     const term = search.trim().toLowerCase();
-    const filtering = Boolean(term || city || type);
+    const filtering = Boolean(term || stateName || city || type);
 
     const matches = (event) =>
-        (!city || event.city === city) &&
+        (!stateName || same(event.state, stateName)) &&
+        (!city || same(event.city, city)) &&
         (!type || event.event_type === type) &&
         (!term ||
-            [event.title, event.organizer_name, event.brand_name, event.location, event.city, event.builders_attending]
+            [event.title, event.organizer_name, event.brand_name, event.location, event.city, event.state, event.builders_attending]
                 .some((value) => String(value || "").toLowerCase().includes(term)));
 
     // Events within 50 km of the visitor (location from IP), nearest first
@@ -373,8 +439,19 @@ export default function EventList({ initialEvents = null, initialBanner }) {
 
     const list = (tab === "upcoming" ? upcoming : past).filter((event) => !featuredList.includes(event));
 
+    const totalPages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+    const currentPage = Math.min(page, totalPages);
+    const pageStart = (currentPage - 1) * PER_PAGE;
+    const pageList = list.slice(pageStart, pageStart + PER_PAGE);
+
+    const changePage = (next) => {
+        setPage(next);
+        document.getElementById("event-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
     const resetFilters = () => {
         setSearch("");
+        setStateName("");
         setCity("");
         setType("");
     };
@@ -439,7 +516,7 @@ export default function EventList({ initialEvents = null, initialBanner }) {
 
             <section className="container relative -mt-14 pb-14">
                 {/* Search bar */}
-                <div className="grid grid-cols-1 gap-3 rounded-2xl bg-white p-3 shadow-[0_14px_40px_rgba(18,48,95,0.15)] md:grid-cols-[1fr_200px_200px_auto]">
+                <div className="grid grid-cols-1 gap-3 rounded-2xl bg-white p-3 shadow-[0_14px_40px_rgba(18,48,95,0.15)] md:grid-cols-2 lg:grid-cols-[1fr_180px_180px_190px_auto]">
                     <label className="flex items-center gap-3 rounded-xl bg-gray-50 px-4">
                         <FaSearch className="shrink-0 text-gray-400" />
                         <input
@@ -450,17 +527,34 @@ export default function EventList({ initialEvents = null, initialBanner }) {
                         />
                     </label>
 
-                    <select
+                    <SearchableSelect
+                        id="event-state"
+                        name="state"
+                        value={stateName}
+                        options={stateOptions}
+                        onChange={(value) => {
+                            setStateName(value);
+                            setCity("");
+                        }}
+                        placeholder="All States"
+                        searchPlaceholder="Search state..."
+                        emptyText="No state found"
+                        className=""
+                        buttonClassName="h-12 !rounded-xl !border-transparent !bg-gray-50 !px-4 !text-[15px]"
+                    />
+
+                    <SearchableSelect
+                        id="event-city"
+                        name="city"
                         value={city}
-                        onChange={(event) => setCity(event.target.value)}
-                        aria-label="Filter by city"
-                        className="h-12 rounded-xl bg-gray-50 px-4 text-[15px] text-[var(--text-color1)] outline-none"
-                    >
-                        <option value="">All Cities</option>
-                        {cities.map((item) => (
-                            <option key={item} value={item}>{item}</option>
-                        ))}
-                    </select>
+                        options={cityOptions}
+                        onChange={setCity}
+                        placeholder="All Cities"
+                        searchPlaceholder="Search city..."
+                        emptyText="No city found"
+                        className=""
+                        buttonClassName="h-12 !rounded-xl !border-transparent !bg-gray-50 !px-4 !text-[15px]"
+                    />
 
                     <select
                         value={type}
@@ -553,26 +647,35 @@ export default function EventList({ initialEvents = null, initialBanner }) {
                                 {featuredList.length > 0 && (
                                     <h2 className="mb-0 mt-12 text-[22px] font-bold text-[var(--text-color1)]">More Upcoming Events</h2>
                                 )}
-                                <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-                                    {list.map((event, index) => (
+                                <div id="event-list" className="mt-6 grid scroll-mt-28 grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                                    {pageList.map((event, index) => (
                                         <div key={event.id} className="relative">
                                             <EventCard event={event} />
                                             {/* Card icon (top-right corner) */}
                                             <EventIcon
                                                 event={event}
-                                                index={index + 1}
+                                                index={pageStart + index + 1}
                                                 className="absolute -top-3 right-4 z-10"
                                             />
                                         </div>
                                     ))}
                                 </div>
+
+                                {/* 30 events per page (hidden when there is only one page) */}
+                                <Pagination
+                                    page={currentPage}
+                                    totalPages={totalPages}
+                                    onChange={changePage}
+                                    label="Event pages"
+                                    className="mt-10 justify-center"
+                                />
                             </>
                         ) : featuredList.length === 0 ? (
                             <div className="mt-6">
                                 {filtering ? (
                                     <EmptyState
                                         title="No events match your search"
-                                        text="Try a different city, event type or keyword."
+                                        text="Try a different state, city, event type or keyword."
                                         onReset={resetFilters}
                                     />
                                 ) : (

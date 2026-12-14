@@ -77,8 +77,8 @@ export default function Header({ menuOpen, toggleMenu }) {
     // Close logout modal
     onClose();
 
-    // Go to login immediately
-    router.replace("/?login=1");
+    // Go to home (login popup stays closed after logout)
+    router.replace("/");
   } catch (error) {
     console.error("Logout error:", error);
   } finally {

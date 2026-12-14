@@ -15,6 +15,7 @@ const STATUS_DOT = {
     rejected: "bg-red-500",
     changes_requested: "bg-blue-500",
     pending: "bg-amber-500",
+    broadcast: "bg-[#E87722]",
 };
 
 const timeAgo = (value) => {
@@ -29,8 +30,9 @@ const timeAgo = (value) => {
     return new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
 };
 
-// Panel header bell: property approved / rejected / changes requested (seller / broker)
-export default function NotificationBell() {
+// Panel header bell: property approved / rejected / changes requested (seller / broker),
+// and admin broadcasts (also in the website header for buyers)
+export default function NotificationBell({ buttonClassName }) {
     const router = useRouter();
     const [open, setOpen] = useState(false);
     const [items, setItems] = useState([]);
@@ -97,7 +99,7 @@ export default function NotificationBell() {
                     if (!open) load();
                 }}
                 aria-label="Notifications"
-                className="relative flex h-9 w-9 items-center justify-center rounded-lg text-[#001737] transition hover:bg-orange-50 hover:text-[#E87722]"
+                className={buttonClassName || "relative flex h-9 w-9 items-center justify-center rounded-lg text-[#001737] transition hover:bg-orange-50 hover:text-[#E87722]"}
             >
                 <FiBell className="h-5 w-5" />
                 {unread > 0 && (
@@ -134,7 +136,7 @@ export default function NotificationBell() {
                                         <span className={`block text-[13px] text-[#1A1F36] ${item.read_at ? "font-medium" : "font-semibold"}`}>
                                             {item.title}
                                         </span>
-                                        <span className="mt-0.5 block text-[12px] text-[#62748E]">{item.message}</span>
+                                        <span className="mt-0.5 block whitespace-pre-line text-[12px] text-[#62748E] line-clamp-4">{item.message}</span>
                                         {item.note && (
                                             <span className="mt-1 block rounded bg-gray-50 px-2 py-1 text-[12px] text-[#1A1F36]">
                                                 Note: {item.note}

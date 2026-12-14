@@ -6,12 +6,12 @@ import { usePathname } from 'next/navigation';
 import { useRouter } from 'next/router';
 import { MdOutlineLogout, MdOutlineMonitor } from "react-icons/md";
 import { HiMenu } from "react-icons/hi";
-import { FaAddressBook, FaBuilding, FaChartLine, FaBullhorn, FaCity, FaClipboardCheck, FaClipboardList, FaCog, FaEnvelope, FaImages, FaLayerGroup, FaMapMarkedAlt, FaMoneyBillWave, FaNewspaper, FaRegCalendarCheck, FaSearch, FaStar, FaTag, FaUser, FaUserShield, FaUserTie, FaYoutube } from 'react-icons/fa';
+import { FaAddressBook, FaBuilding, FaChartLine, FaBullhorn, FaCity, FaClipboardCheck, FaClipboardList, FaCog, FaCrown, FaEnvelope, FaImages, FaLayerGroup, FaMapMarkedAlt, FaMoneyBillWave, FaNewspaper, FaRegCalendarCheck, FaSearch, FaStar, FaTag, FaUser, FaUserShield, FaUserTie, FaYoutube } from 'react-icons/fa';
 import { RxDotFilled } from "react-icons/rx";
 import { BsChatDotsFill } from "react-icons/bs";
-import { FiMail } from "react-icons/fi";
+import { FiMail, FiSend } from "react-icons/fi";
 import { useUser } from "../../../../context/UserContext";
-import { hasAdminAccess, hasPermission, isSeoOnly, PANEL_URL_PREFIX } from "../../../../utils/adminPermissions";
+import { hasAdminAccess, hasPermission, PANEL_URL_PREFIX } from "../../../../utils/adminPermissions";
 import { subscribeChatUnread } from "../../../../utils/firebaseChat";
 import useApprovalCounts from "../../../../utils/approvalCounts";
 import Tmodal from "../../../Tmodal/Tmodal";
@@ -88,14 +88,14 @@ export default function SideMenu({
   const handleLogout = () => {
     logout();
     setLogoutOpen(false);
-    router.replace('/?login=1');
+    router.replace('/');
   };
 
   // Fresh role / permissions: UserContext refreshes the user from /profile
   // and PrivateRoute moves the user to the right dashboard.
 
   // Unread chat messages (Messages box + Chat menu badge)
-  const canChat = hasAdminAccess(user) && !isSeoOnly(user);
+  const canChat = can("chat.view");
   const [chatUnread, setChatUnread] = useState(savedChatUnread);
 
   useEffect(() => {
@@ -112,7 +112,7 @@ export default function SideMenu({
   const unreadTotal = canChat ? chatUnread : 0;
 
   // Pending approval counts (Property Requests / Project Requests badges)
-  const canSeeRequests = can('property_requests.view') || can('project_requests.view') || can('event_requests.view') || can('blog_requests.view');
+  const canSeeRequests = can('property_requests.view') || can('project_requests.view') || can('event_requests.view') || can('blog_requests.view') || can('reviews.view') || can('event_enquiries.view') || can('featured_agents.view');
   // Shared across pages + sessionStorage: badge keeps its number on page change / reload (no blink)
   const approvalCounts = useApprovalCounts(canSeeRequests);
 
@@ -209,7 +209,6 @@ export default function SideMenu({
   const isUserActive = isActive('/admin/user') && !isTeamActive;
   const isPropertyActive = isActive('/admin/propertyManagement');
   const isPropertyCategoryActive = isActive('/admin/propertyCategory');
-  const isPropertyBadgeActive = isActive('/admin/propertyBadge');
   const isPropertyRequestActive = isActive('/admin/propertyRequest');
   const isProjectRequestActive = isActive('/admin/projectRequest');
   const isReviewActive = isActive('/admin/review');
@@ -227,12 +226,19 @@ export default function SideMenu({
   const isContactActive = isActive('/admin/contact');
   const isAppointmentActive = isActive('/admin/appointment');
   const isSubscriberActive = isActive('/admin/subscriber');
+  const isBroadcastActive = isActive('/admin/broadcast');
   const isChatActive = isActive('/admin/chat');
   const isRoleActive = isActive('/admin/role');
   const isEventActive = isActive('/admin/event');
   const isEventRequestActive = isActive('/admin/eventRequest');
+  const isEventEnquiryActive = isActive('/admin/eventEnquiry');
   const isPlanActive = isActive('/admin/plan');
   const isPlanOrderActive = isActive('/admin/planOrder');
+  const isFeaturedAgentActive = isActive('/admin/featuredAgent');
+  const isFeaturedRequestActive = isActive('/admin/featuredRequest');
+  const isGetFeaturedActive = isActive('/admin/getFeatured');
+  // Seller / broker: ask admin to be featured on the home section
+  const isSellerOrBroker = ['seller', 'broker'].includes(user?.role);
   /*
   |--------------------------------------------------------------------------
   | Dropdown Links
@@ -500,7 +506,7 @@ export default function SideMenu({
             </Link>
           )}
 
-          {/* Chat with customers (every admin panel user) */}
+          {/* Chat with customers (role permission: chat.view) */}
           {canChat && (
             <Link
               href="/admin/chat"
@@ -570,8 +576,8 @@ export default function SideMenu({
             </Link>
           )}
 
-          {/* appointments (every panel user sees at least their own, except SEO-only staff) */}
-          {hasAdminAccess(user) && !isSeoOnly(user) && (
+          {/* Appointments (role permission: appointments.view; seller / broker see only their own) */}
+          {can("appointments.view") && (
             <Link
               href="/admin/appointment/appointmentList"
               onClick={toggleMenu}
@@ -1092,6 +1098,116 @@ export default function SideMenu({
     )}
   </Link>
 )}
+
+{/* Featured sellers / brokers on home "Top Rated Sellers & Brokers" (paid slots) */}
+{can('featured_agents.view') && (
+  <Link
+    href="/admin/featuredAgent/listing"
+    onClick={toggleMenu}
+    title={isCollapsed ? 'Featured Sellers & Brokers' : undefined}
+    className={`
+      group relative mb-0.5 flex w-full cursor-pointer items-center rounded-lg px-2.5 py-2 transition-all duration-200
+      ${isFeaturedAgentActive
+        ? 'bg-orange-50 text-[#E87722]'
+        : 'text-[#1A1F36] hover:bg-orange-50 hover:text-[#E87722]'
+      }
+      ${isCollapsed ? 'justify-center' : 'justify-between'}
+    `}
+  >
+    <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'gap-3'}`}>
+      <FaCrown
+        className={`
+          h-[18px] w-[18px] flex-shrink-0 transition-colors duration-200
+          ${isFeaturedAgentActive ? 'text-[#E87722]' : 'text-[#62748E] group-hover:text-[#E87722]'}
+        `}
+      />
+
+      {!isCollapsed && (
+        <span className="text-[13px] font-semibold">
+          Featured Sellers
+        </span>
+      )}
+    </div>
+
+    {!isCollapsed && isFeaturedAgentActive && (
+      <span className="h-5 w-1 rounded-full bg-[#E87722]" />
+    )}
+  </Link>
+)}
+
+{/* Featured requests: sellers / brokers asking to be featured (admin approves / rejects) */}
+{can('featured_agents.view') && (
+  <Link
+    href="/admin/featuredRequest/requestList"
+    onClick={toggleMenu}
+    title={isCollapsed ? 'Featured Requests' : undefined}
+    className={`
+      group relative mb-0.5 flex w-full cursor-pointer items-center rounded-lg px-2.5 py-2 transition-all duration-200
+      ${isFeaturedRequestActive
+        ? 'bg-orange-50 text-[#E87722]'
+        : 'text-[#1A1F36] hover:bg-orange-50 hover:text-[#E87722]'
+      }
+      ${isCollapsed ? 'justify-center' : 'justify-between'}
+    `}
+  >
+    <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'gap-3'}`}>
+      <FaClipboardCheck
+        className={`
+          h-[18px] w-[18px] flex-shrink-0 transition-colors duration-200
+          ${isFeaturedRequestActive ? 'text-[#E87722]' : 'text-[#62748E] group-hover:text-[#E87722]'}
+        `}
+      />
+
+      {!isCollapsed && (
+        <span className="text-[13px] font-semibold">
+          Featured Requests
+        </span>
+      )}
+    </div>
+
+    {renderCountBadge(approvalCounts.featured_requests)}
+
+    {!isCollapsed && isFeaturedRequestActive && (
+      <span className="ml-2 h-5 w-1 rounded-full bg-[#E87722]" />
+    )}
+  </Link>
+)}
+
+{/* Seller / broker: request to be featured on the home section */}
+{isSellerOrBroker && hasAdminAccess(user) && (
+  <Link
+    href="/admin/getFeatured"
+    onClick={toggleMenu}
+    title={isCollapsed ? 'Get Featured' : undefined}
+    className={`
+      group relative mb-0.5 flex w-full cursor-pointer items-center rounded-lg px-2.5 py-2 transition-all duration-200
+      ${isGetFeaturedActive
+        ? 'bg-orange-50 text-[#E87722]'
+        : 'text-[#1A1F36] hover:bg-orange-50 hover:text-[#E87722]'
+      }
+      ${isCollapsed ? 'justify-center' : 'justify-between'}
+    `}
+  >
+    <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'gap-3'}`}>
+      <FaCrown
+        className={`
+          h-[18px] w-[18px] flex-shrink-0 transition-colors duration-200
+          ${isGetFeaturedActive ? 'text-[#E87722]' : 'text-[#62748E] group-hover:text-[#E87722]'}
+        `}
+      />
+
+      {!isCollapsed && (
+        <span className="text-[13px] font-semibold">
+          Get Featured
+        </span>
+      )}
+    </div>
+
+    {!isCollapsed && isGetFeaturedActive && (
+      <span className="h-5 w-1 rounded-full bg-[#E87722]" />
+    )}
+  </Link>
+)}
           </SidebarGroup>
 
           {/* ============================================================
@@ -1224,13 +1340,15 @@ export default function SideMenu({
 
                 {!isCollapsed && (
                   <span className="text-[13px] font-semibold">
-                    Reviews
+                    Review Requests
                   </span>
                 )}
               </div>
 
+              {renderCountBadge(approvalCounts.review_requests)}
+
               {!isCollapsed && isReviewActive && (
-                <span className="h-5 w-1 rounded-full bg-[#E87722]" />
+                <span className="ml-2 h-5 w-1 rounded-full bg-[#E87722]" />
               )}
             </Link>
           )}
@@ -1504,6 +1622,67 @@ export default function SideMenu({
               {renderCountBadge(approvalCounts.event_requests)}
 
               {!isCollapsed && isEventRequestActive && (
+                <span className="ml-2 h-5 w-1 rounded-full bg-[#E87722]" />
+              )}
+            </Link>
+          )}
+
+          {/* event enquiries (registrations from event pages) */}
+          {can('event_enquiries.view') && (
+            <Link
+              href="/admin/eventEnquiry/enquiryList"
+              onClick={toggleMenu}
+              className={`
+      group
+      relative
+      mb-0.5
+      flex
+      w-full
+      cursor-pointer
+      items-center
+      rounded-lg
+      px-2.5
+      py-2
+      transition-all
+      duration-200
+      ${isEventEnquiryActive
+                  ? 'bg-orange-50 text-[#E87722]'
+                  : 'text-[#1A1F36] hover:bg-orange-50 hover:text-[#E87722]'
+                }
+      ${isCollapsed ? 'justify-center' : 'justify-between'}
+    `}
+            >
+              <div
+                className={`
+        flex
+        items-center
+        ${isCollapsed ? 'justify-center' : 'gap-3'}
+      `}
+              >
+                <FaAddressBook
+                  className={`
+          h-[18px]
+          w-[18px]
+          flex-shrink-0
+          transition-colors
+          duration-200
+          ${isEventEnquiryActive
+                      ? 'text-[#E87722]'
+                      : 'text-[#62748E] group-hover:text-[#E87722]'
+                    }
+        `}
+                />
+
+                {!isCollapsed && (
+                  <span className="text-[13px] font-semibold">
+                    Event Enquiries
+                  </span>
+                )}
+              </div>
+
+              {renderCountBadge(approvalCounts.event_enquiries)}
+
+              {!isCollapsed && isEventEnquiryActive && (
                 <span className="ml-2 h-5 w-1 rounded-full bg-[#E87722]" />
               )}
             </Link>
@@ -1882,6 +2061,64 @@ export default function SideMenu({
               )}
             </Link>
           )}
+          {/* broadcast: message + properties to sellers / brokers / buyers / subscribers */}
+          {can('broadcasts.view') && (
+            <Link
+              href="/admin/broadcast/broadcastList"
+              onClick={toggleMenu}
+              className={`
+        group
+        relative
+        mb-0.5
+        flex
+        w-full
+        cursor-pointer
+        items-center
+        rounded-lg
+        px-2.5
+        py-2
+        transition-all
+        duration-200
+        ${isBroadcastActive
+                  ? 'bg-orange-50 text-[#E87722]'
+                  : 'text-[#1A1F36] hover:bg-orange-50 hover:text-[#E87722]'
+                }
+        ${isCollapsed ? 'justify-center' : 'justify-between'}
+      `}
+            >
+              <div
+                className={`
+          flex
+          items-center
+          ${isCollapsed ? 'justify-center' : 'gap-3'}
+        `}
+              >
+                <FiSend
+                  className={`
+            h-[18px]
+            w-[18px]
+            flex-shrink-0
+            transition-colors
+            duration-200
+            ${isBroadcastActive
+                      ? 'text-[#E87722]'
+                      : 'text-[#62748E] group-hover:text-[#E87722]'
+                    }
+          `}
+                />
+
+                {!isCollapsed && (
+                  <span className="text-[13px] font-semibold">
+                    Broadcast
+                  </span>
+                )}
+              </div>
+
+              {!isCollapsed && isBroadcastActive && (
+                <span className="h-5 w-1 rounded-full bg-[#E87722]" />
+              )}
+            </Link>
+          )}
           </SidebarGroup>
 
           {/* ============================================================
@@ -1942,65 +2179,6 @@ export default function SideMenu({
               </div>
 
               {!isCollapsed && isPropertyCategoryActive && (
-                <span className="h-5 w-1 rounded-full bg-[#E87722]" />
-              )}
-            </Link>
-          )}
-
-          {/* card badges (property card badge master) */}
-          {can('property_badges.view') && (
-            <Link
-              href="/admin/propertyBadge/listing"
-              onClick={toggleMenu}
-              className={`
-        group
-        relative
-        mb-0.5
-        flex
-        w-full
-        cursor-pointer
-        items-center
-        rounded-lg
-        px-2.5
-        py-2
-        transition-all
-        duration-200
-        ${isPropertyBadgeActive
-                  ? 'bg-orange-50 text-[#E87722]'
-                  : 'text-[#1A1F36] hover:bg-orange-50 hover:text-[#E87722]'
-                }
-        ${isCollapsed ? 'justify-center' : 'justify-between'}
-      `}
-            >
-              <div
-                className={`
-          flex
-          items-center
-          ${isCollapsed ? 'justify-center' : 'gap-3'}
-        `}
-              >
-                <FaTag
-                  className={`
-            h-[18px]
-            w-[18px]
-            flex-shrink-0
-            transition-colors
-            duration-200
-            ${isPropertyBadgeActive
-                      ? 'text-[#E87722]'
-                      : 'text-[#62748E] group-hover:text-[#E87722]'
-                    }
-          `}
-                />
-
-                {!isCollapsed && (
-                  <span className="text-[13px] font-semibold">
-                    Card Badges
-                  </span>
-                )}
-              </div>
-
-              {!isCollapsed && isPropertyBadgeActive && (
                 <span className="h-5 w-1 rounded-full bg-[#E87722]" />
               )}
             </Link>

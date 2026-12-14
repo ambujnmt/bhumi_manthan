@@ -200,6 +200,14 @@ export const UserProvider = ({ children }) => {
     if (typeof window !== "undefined") {
       localStorage.removeItem("auth_token");
       localStorage.removeItem("user");
+
+      // Just logged out: the login popup must not open by itself on the next page
+      // (home auto-open, ?login=1 from a protected page). Buttons still open it.
+      try {
+        sessionStorage.setItem("bm_logged_out_at", String(Date.now()));
+      } catch (error) {
+        // storage blocked: popup may open, nothing else breaks
+      }
     }
   };
 

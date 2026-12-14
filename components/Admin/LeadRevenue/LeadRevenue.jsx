@@ -350,8 +350,8 @@ function SalesTab({ canEdit, paymentMethods }) {
     return (
         <div>
             <div className="mb-3 flex flex-wrap items-center gap-2">
-                <input
-                    type="text"
+                <input autoComplete="off" name="search_query"
+                    type="search"
                     placeholder="Search sale no, buyer, lead..."
                     value={search}
                     onChange={(e) => {

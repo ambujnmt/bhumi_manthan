@@ -8,6 +8,7 @@ import PageTitle from "../../Breadcrumb/PageTitle";
 import { Spinner, Tooltip } from "@heroui/react";
 import { deleteInboxItem, getAdminInbox, markInboxRead } from "../../../utils/adminFetchApi";
 import { showToast } from "../../../store/toast";
+import { refreshApprovalCounts } from "../../../utils/approvalCounts";
 import { FaRegEye } from "react-icons/fa";
 import { FaRegTrashCan } from "react-icons/fa6";
 import Tmodal from "../../Tmodal/Tmodal";
@@ -143,8 +144,24 @@ const BUDGETS = {
     "above-2cr": "Above 2 Cr",
 };
 
-// Contact Us messages + property enquiries use the same list
+// Contact Us messages + property enquiries + event registrations use the same list
 const CONFIG = {
+    event: {
+        apiType: "event-enquiries",
+        listKey: "enquiries",
+        itemKey: "enquiry",
+        title: "Event Enquiries",
+        singular: "Registration",
+        name: (item) => item.name,
+        details: (item) => [
+            ["Event", item.event?.title || item.event_title],
+            ["Attendees", item.attendees],
+            ["Name", item.name],
+            ["Phone", item.phone],
+            ["Email", item.email],
+            ["Message", item.message],
+        ],
+    },
     contact: {
         apiType: "contact-messages",
         listKey: "messages",
@@ -209,8 +226,12 @@ const formatDate = (value) =>
 export default function Listing({ type = "contact" }) {
     const can = useAdminPermission();
     const config = CONFIG[type];
-    const permissionModule = type === "enquiry" ? "enquiries" : "contact_messages";
-    const isEnquiry = type === "enquiry";
+    const permissionModule = type === "enquiry" ? "enquiries" : type === "event" ? "event_enquiries" : "contact_messages";
+    // Event registrations show like enquiries (event card + details side by side)
+    const isEnquiry = type === "enquiry" || type === "event";
+    const isEvent = type === "event";
+    // Event Enquiries: filter by event
+    const [eventFilter, setEventFilter] = useState("");
 
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -257,6 +278,8 @@ export default function Listing({ type = "contact" }) {
             if (updated) replaceItem(updated);
             // Sidebar Messages box refreshes its counts
             window.dispatchEvent(new Event("inbox:updated"));
+            // Sidebar "Event Enquiries" new count
+            if (type === "event") refreshApprovalCounts();
             if (!silent) showToast(res?.message || `${config.singular} updated successfully.`);
         } catch (error) {
             showToast(error?.message || `Failed to update ${config.singular.toLowerCase()}.`, "error");
@@ -276,6 +299,7 @@ export default function Listing({ type = "contact" }) {
 
         try {
             const res = await deleteInboxItem(config.apiType, selectedItem.id);
+            if (type === "event") refreshApprovalCounts();
 
             setItems((previous) => previous.filter((item) => item.id !== selectedItem.id));
             setSelectedItem(null);
@@ -290,10 +314,24 @@ export default function Listing({ type = "contact" }) {
 
     const unreadCount = items.filter((item) => !item.is_read).length;
 
+    // Event Enquiries: [event_id, title, registrations] for the event filter
+    const eventOptions = isEvent
+        ? Object.values(
+            items.reduce((map, item) => {
+                if (!item.event_id) return map;
+                const key = String(item.event_id);
+                map[key] = map[key] || [key, item.event?.title || item.event_title || `Event #${key}`, 0];
+                map[key][2] += 1;
+                return map;
+            }, {})
+        ).sort((a, b) => a[1].localeCompare(b[1]))
+        : [];
+
     const term = search.trim().toLowerCase();
     const visibleItems = items.filter((item) => {
         if (filter === "unread" && item.is_read) return false;
         if (filter === "read" && !item.is_read) return false;
+        if (isEvent && eventFilter && String(item.event_id) !== eventFilter) return false;
         if (!term) return true;
 
         return [...config.details(item).map(([, value]) => value), item.property?.title, item.property_title, item.property?.city]
@@ -335,12 +373,27 @@ export default function Listing({ type = "contact" }) {
                     ))}
                 </div>
 
-                <input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search name, phone, email..."
-                    className="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm outline-none focus:border-[#E87722] sm:w-72"
-                />
+                <div className="flex flex-col gap-2 sm:flex-row">
+                    {isEvent && eventOptions.length > 0 && (
+                        <select
+                            value={eventFilter}
+                            onChange={(e) => setEventFilter(e.target.value)}
+                            aria-label="Filter by event"
+                            className={`h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:border-[#E87722] sm:w-64 ${eventFilter ? "border-[#E87722] font-semibold text-[#E87722]" : "border-gray-300 text-[#1A1F36]"}`}
+                        >
+                            <option value="">All events ({items.length})</option>
+                            {eventOptions.map(([id, title, count]) => (
+                                <option key={id} value={id}>{title} ({count})</option>
+                            ))}
+                        </select>
+                    )}
+                    <input autoComplete="off" name="search_query" type="search"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder={isEvent ? "Search name, phone, email, event..." : "Search name, phone, email..."}
+                        className="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm outline-none focus:border-[#E87722] sm:w-72"
+                    />
+                </div>
             </div>
 
             <div className="w-full bg-white rounded-xl shadow overflow-auto">
@@ -349,7 +402,7 @@ export default function Listing({ type = "contact" }) {
                         <tr>
                             <th className={thClass}>Name / Contact</th>
                             {/* w-full: this column takes the extra width, Name stays compact */}
-                            <th className={`${thClass} w-full`}>{isEnquiry ? "Requirement" : "Message"}</th>
+                            <th className={`${thClass} w-full`}>{isEvent ? "Event" : isEnquiry ? "Requirement" : "Message"}</th>
                             <th className={thClass}>Date</th>
                             <th className={thClass}>Status</th>
                             <th className={thClass}>Action</th>
@@ -380,18 +433,58 @@ export default function Listing({ type = "contact" }) {
                                                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-100 text-sm font-bold uppercase text-[#E87722]">
                                                     {(config.name(item) || item.email || "?").trim().charAt(0)}
                                                 </span>
-                                                <div className="leading-tight">
+                                                <div className="min-w-0 leading-tight">
                                                     <b className={`text-[#1A1F36] ${item.is_read ? "font-medium" : "font-bold"}`}>
                                                         {config.name(item) || "-"}
                                                     </b>
-                                                    <p className="mt-0.5 text-xs text-[#62748E]">
-                                                        {item.phone} · {item.email}
-                                                    </p>
+                                                    {item.phone && (
+                                                        <a href={`tel:${item.phone}`} className="mb-0 mt-0.5 block text-xs text-[#62748E] no-underline hover:text-[#E87722]">
+                                                            {item.phone}
+                                                        </a>
+                                                    )}
+                                                    {item.email && (
+                                                        <a href={`mailto:${item.email}`} className="mb-0 mt-0.5 block text-xs text-[#62748E] no-underline hover:text-[#E87722]">
+                                                            {item.email}
+                                                        </a>
+                                                    )}
                                                 </div>
                                             </div>
                                         </td>
 
-                                        {isEnquiry ? (
+                                        {isEvent ? (
+                                            <td className="px-4 py-3">
+                                                <div className="min-w-0 leading-tight">
+                                                    {item.event?.slug ? (
+                                                        <NextLink
+                                                            href={`/web/events/${item.event.slug}`}
+                                                            target="_blank"
+                                                            className="text-sm font-semibold text-[#1A1F36] no-underline hover:text-[#E87722]"
+                                                            title="Open event page"
+                                                        >
+                                                            {item.event?.title || item.event_title}
+                                                        </NextLink>
+                                                    ) : (
+                                                        <span className="text-sm font-semibold text-[#1A1F36]">{item.event_title || "Event removed"}</span>
+                                                    )}
+                                                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#62748E]">
+                                                        {item.event?.event_date && (
+                                                            <span className="rounded bg-blue-50 px-1.5 py-0.5 font-semibold text-blue-700">
+                                                                {new Date(`${item.event.event_date.slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+                                                            </span>
+                                                        )}
+                                                        {[item.event?.location, item.event?.city].filter(Boolean).length > 0 && (
+                                                            <span>{[item.event?.location, item.event?.city].filter(Boolean).join(", ")}</span>
+                                                        )}
+                                                        <span className="rounded bg-orange-50 px-1.5 py-0.5 font-semibold text-[#E87722]">
+                                                            {item.attendees || 1} {Number(item.attendees || 1) === 1 ? "person" : "people"}
+                                                        </span>
+                                                    </div>
+                                                    {item.message && (
+                                                        <p className="mb-0 mt-1 text-xs text-[#62748E]" title={item.message}>{shortText(item.message, 10)}</p>
+                                                    )}
+                                                </div>
+                                            </td>
+                                        ) : isEnquiry ? (
                                             <td className="px-4 py-3 whitespace-nowrap text-xs text-[#1A1F36]">
                                                 {item.event_title && (
                                                     <p>

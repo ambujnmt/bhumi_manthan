@@ -1,7 +1,7 @@
 // Search engine text for public pages. Used by the admin form preview and the page itself,
 // so the preview shows exactly what the page outputs.
 
-export const SITE_NAME = "Bhoomi Manthan";
+export const SITE_NAME = "Bhumi Manthan";
 export const META_TITLE_LIMIT = 60;
 export const META_DESCRIPTION_LIMIT = 160;
 

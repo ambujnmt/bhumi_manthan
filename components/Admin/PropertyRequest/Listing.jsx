@@ -72,6 +72,8 @@ const formatDate = (value) =>
 export default function Listing() {
     const can = useAdminPermission();
     const canReview = can("property_requests.edit");
+    // "Edit" opens the property edit form (admin fixes it; owner / created_by stays the same)
+    const canEditProperty = can("properties.edit");
 
     const [status, setStatus] = useState("pending");
     const [properties, setProperties] = useState([]);
@@ -270,8 +272,8 @@ export default function Listing() {
                     size={16}
                     className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
                 />
-                <input
-                    type="text"
+                <input autoComplete="off" name="search_query"
+                    type="search"
                     placeholder="Search by title, property ID, seller..."
                     value={search}
                     onChange={(e) => {
@@ -373,24 +375,27 @@ export default function Listing() {
                                     </div>
 
                                     <div className="mt-auto pt-3">
-                                        {canReview && (
-                                            <div className="mb-2 grid grid-cols-3 gap-2">
-                                                <button
-                                                    type="button"
-                                                    disabled={property.approval_status === "approved"}
-                                                    onClick={() => openAction("approve", property)}
-                                                    className="flex h-8 items-center justify-center gap-1 rounded-lg bg-green-600 text-xs font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-40"
-                                                >
-                                                    <FiCheck size={14} /> Approve
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    disabled={property.approval_status === "changes_requested"}
-                                                    onClick={() => openAction("changes", property)}
-                                                    className="flex h-8 items-center justify-center gap-1 rounded-lg border border-blue-600 text-xs font-semibold text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
-                                                >
-                                                    <FiEdit3 size={13} /> Changes
-                                                </button>
+                                        {(canReview || canEditProperty) && (
+                                            <div className={`mb-2 grid gap-2 ${canReview && canEditProperty ? "grid-cols-3" : canReview ? "grid-cols-2" : "grid-cols-1"}`}>
+                                                {canReview && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={property.approval_status === "approved"}
+                                                        onClick={() => openAction("approve", property)}
+                                                        className="flex h-8 items-center justify-center gap-1 rounded-lg bg-green-600 text-xs font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-40"
+                                                    >
+                                                        <FiCheck size={14} /> Approve
+                                                    </button>
+                                                )}
+                                                {canEditProperty && (
+                                                    <Link
+                                                        href={`/admin/propertyManagement/propertyUpdate/${property.id}?from=request`}
+                                                        className="flex h-8 items-center justify-center gap-1 rounded-lg border border-blue-600 text-xs font-semibold text-blue-700 transition hover:bg-blue-50"
+                                                    >
+                                                        <FiEdit3 size={13} /> Edit
+                                                    </Link>
+                                                )}
+                                                {canReview && (
                                                 <button
                                                     type="button"
                                                     disabled={property.approval_status === "rejected"}
@@ -399,7 +404,19 @@ export default function Listing() {
                                                 >
                                                     <FiX size={14} /> Reject
                                                 </button>
+                                                )}
                                             </div>
+                                        )}
+
+                                        {/* Old flow: send a note to the owner asking them to change it */}
+                                        {canReview && property.approval_status !== "changes_requested" && (
+                                            <button
+                                                type="button"
+                                                onClick={() => openAction("changes", property)}
+                                                className="mb-2 w-full text-center text-[11px] font-semibold text-blue-700 hover:underline"
+                                            >
+                                                Ask owner to make changes
+                                            </button>
                                         )}
 
                                         <Link

@@ -14,7 +14,7 @@ export default function Appointments() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useSidebarCollapsed();
 
   return (
-    <PrivateRoute allowedRoles={["super_admin"]} blockSeoOnly>
+    <PrivateRoute allowedRoles={["super_admin"]} permission="appointments.view">
       <div className="flex h-screen overflow-hidden">
         {menuOpen && (
           <div className="fixed inset-0 bg-black/40 z-30 lg:hidden" onClick={() => setMenuOpen(false)} />

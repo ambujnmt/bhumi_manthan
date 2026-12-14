@@ -5,7 +5,6 @@ import { FiMapPin, FiNavigation } from "react-icons/fi";
 import { cardSpecs, priceInfo, propertyTypeLabel } from "../../../Innerpages/PropertyDetails/PropertySpecs";
 import { formatDistance, formatPropertyPrice, imageFallback } from "../../../../utils/formatPrice";
 import WishlistButton from "../../../Common/WishlistButton";
-import PropertyCardBadge from "../../../Common/PropertyCardBadge";
 import AdMedia, { hasMobileMedia } from "../../../Common/Ads/AdMedia";
 import { AD_PLACEMENTS, fetchAd, useInitialAd } from "../../../../utils/ads";
 
@@ -139,9 +138,17 @@ export default function FeaturedProperties({ loading = false, properties = [], n
                                                     alt={property.title}
                                                     eager={index < 4}
                                                 />
-                                                {/* Admin "Card Badge": None = no badge */}
-                                                <PropertyCardBadge property={property} className="absolute left-[10px] top-[10px] max-w-[60%]" />
                                                 <WishlistButton propertyId={property.id} className="absolute top-[10px] right-[10px]" />
+                                                {/* Top-left (in place of the Featured badge): For Sale / For Rent / For Lease, same colours as Admin -> Property List */}
+                                                {property.listing_type && (
+                                                    <span
+                                                        className={`absolute left-[10px] top-[10px] max-w-[60%] truncate rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize text-white shadow ${
+                                                            { sale: "bg-[#E87722]", rent: "bg-blue-600", lease: "bg-purple-600" }[String(property.listing_type).toLowerCase()] || "bg-gray-700"
+                                                        }`}
+                                                    >
+                                                        For {property.listing_type}
+                                                    </span>
+                                                )}
                                                 {distance && (
                                                     <div className="absolute bottom-[10px] left-[10px] inline-flex items-center gap-1 rounded-md bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white">
                                                         <FiNavigation size={10} /> {distance}
@@ -149,16 +156,11 @@ export default function FeaturedProperties({ loading = false, properties = [], n
                                                 )}
                                             </div>
                                             <div className="flex flex-1 flex-col px-3 pb-3 pt-2.5">
-                                                {/* Type: "Shop" / "PG" / "3 BHK Apartment" (+ For Rent / Lease) */}
+                                                {/* Type: "Shop" / "PG" / "3 BHK Apartment" (listing type is on the image) */}
                                                 <div className="mb-0.5 flex items-center justify-between gap-2">
                                                     <span className="line-clamp-1 text-[12px] font-semibold text-[var(--primary-color)]">
                                                         {propertyTypeLabel(property)}
                                                     </span>
-                                                    {property.listing_type && property.listing_type !== "Sale" && (
-                                                        <span className="shrink-0 rounded bg-[#EEF4FB] px-1.5 py-[1px] text-[10px] font-semibold text-[var(--secondary-color)]">
-                                                            For {property.listing_type}
-                                                        </span>
-                                                    )}
                                                 </div>
                                                 <h3 className="mb-0 text-[16px] font-semibold leading-snug text-[var(--text-color1)] line-clamp-1">{property.title}</h3>
                                                 <p className="mb-0 mt-1 flex items-center text-[12px] text-[var(--text-color2)]">

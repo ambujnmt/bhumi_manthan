@@ -43,6 +43,7 @@ const ADMIN_PAGES = [
   ["property_badges.view", "/admin/propertyBadge/listing"],
   ["contact_messages.view", "/admin/contact/contactList"],
   ["subscribers.view", "/admin/subscriber/subscriberList"],
+  ["broadcasts.view", "/admin/broadcast/broadcastList"],
   ["users.view", "/admin/user/userManagement"],
   ["projects.view", "/admin/project/projectList"],
   ["blogs.view", "/admin/blog/blogList"],
@@ -51,8 +52,12 @@ const ADMIN_PAGES = [
   ["youtuber_videos.view", "/admin/youtuberVideo/videoList"],
   ["ads.view", "/admin/ads/adList"],
   ["events.view", "/admin/event/listing"],
+  ["event_enquiries.view", "/admin/eventEnquiry/enquiryList"],
   ["plans.view", "/admin/plan/listing"],
+  ["featured_agents.view", "/admin/featuredAgent/listing"],
   ["settings.view", "/admin/settings/siteSettings"],
+  ["appointments.view", "/admin/appointment/appointmentList"],
+  ["chat.view", "/admin/chat"],
   ["seo.view|seo.edit", "/admin/seo/properties"],
 ];
 

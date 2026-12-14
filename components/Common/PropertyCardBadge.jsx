@@ -46,3 +46,25 @@ export default function PropertyCardBadge({ property, auto = true, className = "
 
     return text ? <BadgePill text={text} className={className} /> : null;
 }
+
+// Listing type pill (For Sale / For Rent / For Lease) shown in place of the card badge,
+// same colours as Admin -> Property List
+const LISTING_COLORS = {
+    sale: "bg-[#E87722]",
+    rent: "bg-blue-600",
+    lease: "bg-purple-600",
+};
+
+export function ListingTypeBadge({ property, className = "absolute left-2.5 top-2.5 max-w-[60%]" }) {
+    const type = String(property?.listing_type || "").trim();
+
+    if (!type) return null;
+
+    return (
+        <span
+            className={`inline-block truncate rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize text-white shadow ${LISTING_COLORS[type.toLowerCase()] || "bg-gray-700"} ${className}`}
+        >
+            For {type}
+        </span>
+    );
+}

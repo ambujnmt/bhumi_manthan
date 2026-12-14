@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/router";
 import { actionButtonClass } from "../actionButtonClass";
 import { useAdminPermission } from "../../../utils/adminPermissions";
 import AddedBy from "../AddedBy";
@@ -75,6 +76,8 @@ export default function Listing() {
     const [imagePreview, setImagePreview] = useState("");
     const [saving, setSaving] = useState(false);
     const [formError, setFormError] = useState("");
+    // Required fields left empty at submit (input ids), shown with a red border
+    const [invalidFields, setInvalidFields] = useState([]);
 
     // Delete Modal
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -104,6 +107,29 @@ export default function Listing() {
     useEffect(() => {
         fetchProjects();
     }, []);
+
+    // Opened from Project Requests "Edit" (?edit=ID&from=request): open that project's edit form,
+    // and go back to Project Requests after save / close
+    const router = useRouter();
+    const fromRequest = router.query.from === "request";
+    const editId = router.query.edit;
+    const [autoOpened, setAutoOpened] = useState(false);
+
+    useEffect(() => {
+        if (autoOpened || loading || !editId) return;
+
+        const project = projects.find((item) => String(item.id) === String(editId));
+        setAutoOpened(true);
+
+        if (project) {
+            openEditModal(project);
+        } else {
+            showToast("Project not found.", "error");
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [loading, projects, editId, autoOpened]);
+
+    const backToRequests = () => router.push("/admin/projectRequest/requestList");
 
     // Search Filter
     const filteredProjects = useMemo(() => {
@@ -148,6 +174,7 @@ export default function Listing() {
         setImageFile(null);
         setImagePreview("");
         setFormError("");
+        setInvalidFields([]);
         setFormModalOpen(true);
     };
 
@@ -172,6 +199,7 @@ export default function Listing() {
         setImageFile(null);
         setImagePreview(project.image || "");
         setFormError("");
+        setInvalidFields([]);
         setFormModalOpen(true);
     };
 
@@ -179,12 +207,19 @@ export default function Listing() {
         if (saving) return;
         setFormModalOpen(false);
         setEditingProject(null);
+        if (fromRequest) backToRequests();
     };
 
     const handleChange = (event) => {
         const { name, value } = event.target;
         setForm((previous) => ({ ...previous, [name]: value }));
+        // Typed in a highlighted required field -> remove its red border
+        if (value.trim()) setInvalidFields((previous) => previous.filter((id) => id !== name));
     };
+
+    // Red border on required fields left empty at submit
+    const fieldClass = (id, base = inputClass) =>
+        invalidFields.includes(id) ? `${base} !border-red-500 ring-2 ring-red-100` : base;
 
     const handleImageChange = (event) => {
         const file = event.target.files?.[0] || null;
@@ -201,22 +236,36 @@ export default function Listing() {
         }
 
         setFormError("");
+        if (file) setInvalidFields((previous) => previous.filter((id) => id !== "project_image"));
         setImageFile(file);
         setImagePreview(file ? URL.createObjectURL(file) : editingProject?.image || "");
     };
 
     // Save (Add / Update)
     const handleSave = async () => {
-        if (!form.name.trim()) {
-            setFormError("Project name is required.");
+        // Required fields in form order (top to bottom): [input id, label, empty?]
+        const missing = [
+            ["project_image", "Project Image", !editingProject && !imageFile],
+            ["name", "Project Name", !form.name.trim()],
+            ["location", "Locality", !String(form.location || "").trim()],
+            ["city", "City", !String(form.city || "").trim()],
+            ["state", "State", !String(form.state || "").trim()],
+        ].filter(([, , empty]) => empty);
+
+        if (missing.length) {
+            setInvalidFields(missing.map(([id]) => id));
+            setFormError(`Please fill the required ${missing.length === 1 ? "field" : "fields"}: ${missing.map(([, label]) => label).join(", ")}.`);
+
+            // Take the admin to the first empty field (scroll inside the modal + cursor in it)
+            const first = document.getElementById(missing[0][0]);
+            if (first) {
+                first.scrollIntoView({ behavior: "smooth", block: "center" });
+                first.focus({ preventScroll: true });
+            }
             return;
         }
 
-        if (!editingProject && !imageFile) {
-            setFormError("Project image is required.");
-            return;
-        }
-
+        setInvalidFields([]);
         setSaving(true);
         setFormError("");
 
@@ -244,6 +293,12 @@ export default function Listing() {
 
             setFormModalOpen(false);
             setEditingProject(null);
+
+            if (fromRequest) {
+                backToRequests();
+                return;
+            }
+
             fetchProjects();
         } catch (error) {
             setFormError(error?.message || "Something went wrong while saving the project.");
@@ -318,8 +373,8 @@ export default function Listing() {
                         size={16}
                         className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
                     />
-                    <input
-                        type="text"
+                    <input autoComplete="off" name="search_query"
+                        type="search"
                         placeholder="Search by project, builder, location..."
                         value={search}
                         onChange={(e) => {
@@ -606,7 +661,8 @@ export default function Listing() {
                                 type="file"
                                 accept="image/png,image/jpeg,image/webp"
                                 onChange={handleImageChange}
-                                className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white text-sm text-[#62748E] file:mr-3 file:border-0 file:bg-[#001737] file:px-3 file:py-2.5 file:text-white hover:file:bg-[#E87722]"
+                                aria-invalid={invalidFields.includes("project_image")}
+                                className={fieldClass("project_image", "mt-1.5 block w-full rounded-lg border border-gray-300 bg-white text-sm text-[#62748E] file:mr-3 file:border-0 file:bg-[#001737] file:px-3 file:py-2.5 file:text-white hover:file:bg-[#E87722]")}
                             />
 
                             <p className="mt-1 text-xs text-[#62748E]">
@@ -629,7 +685,7 @@ export default function Listing() {
                                 <label htmlFor="name" className={labelClass}>
                                     Project Name <span className="text-red-500">*</span>
                                 </label>
-                                <input id="name" name="name" value={form.name} onChange={handleChange} placeholder="Godrej Horizon" className={inputClass} />
+                                <input id="name" name="name" value={form.name} onChange={handleChange} placeholder="Godrej Horizon" aria-invalid={invalidFields.includes("name")} className={fieldClass("name")} />
                             </div>
 
                             <div>
@@ -666,16 +722,16 @@ export default function Listing() {
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <div>
-                            <label htmlFor="location" className={labelClass}>Locality</label>
-                            <input id="location" name="location" value={form.location} onChange={handleChange} placeholder="Wadala" className={inputClass} />
+                            <label htmlFor="location" className={labelClass}>Locality<span className="ml-1 text-red-500">*</span></label>
+                            <input id="location" name="location" required aria-required="true" value={form.location} onChange={handleChange} placeholder="Wadala" aria-invalid={invalidFields.includes("location")} className={fieldClass("location")} />
                         </div>
                         <div>
-                            <label htmlFor="city" className={labelClass}>City</label>
-                            <input id="city" name="city" value={form.city} onChange={handleChange} placeholder="Mumbai" className={inputClass} />
+                            <label htmlFor="city" className={labelClass}>City<span className="ml-1 text-red-500">*</span></label>
+                            <input id="city" name="city" required aria-required="true" value={form.city} onChange={handleChange} placeholder="Mumbai" aria-invalid={invalidFields.includes("city")} className={fieldClass("city")} />
                         </div>
                         <div>
-                            <label htmlFor="state" className={labelClass}>State</label>
-                            <input id="state" name="state" value={form.state} onChange={handleChange} placeholder="Maharashtra" className={inputClass} />
+                            <label htmlFor="state" className={labelClass}>State<span className="ml-1 text-red-500">*</span></label>
+                            <input id="state" name="state" required aria-required="true" value={form.state} onChange={handleChange} placeholder="Maharashtra" aria-invalid={invalidFields.includes("state")} className={fieldClass("state")} />
                         </div>
                     </div>
                     </div>

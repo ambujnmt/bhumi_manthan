@@ -48,11 +48,23 @@ const MAX_PDF_BYTES = 10 * 1024 * 1024;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const DESCRIPTION_LIMIT = 1000;
 
+// Typed / pasted mobile -> digits only: "+91 98765 43210", "098765 43210", "91-9876543210" -> "9876543210"
+const toMobileInput = (value) => {
+    let digits = String(value || "").replace(/\D/g, "");
+
+    if (digits.length > 10 && digits.startsWith("91")) digits = digits.slice(2);
+    else if (digits.length > 10 && digits.startsWith("0")) digits = digits.slice(1);
+
+    return digits.slice(0, 10);
+};
+
 const initialForm = {
     title: "",
     event_type: "",
     organizer_name: "",
     brand_name: "",
+    contact_phone: "",
+    contact_email: "",
     description: "",
     event_date: "",
     end_date: "",
@@ -150,8 +162,16 @@ const CheckList = ({ items }) => (
 );
 
 // Post / update event (admin, staff, seller, broker). Pass eventId to edit.
-export default function EventForm({ eventId }) {
+/**
+ * embedded = inside a modal (Event Requests "Edit"): no page title / banner,
+ * onSaved after save and onCancel for Cancel instead of going to the events list.
+ * The event keeps its owner (created_by is never changed on update).
+ */
+export default function EventForm({ eventId, embedded = false, onSaved, onCancel }) {
     const router = useRouter();
+    // Opened from Event Requests ("Changes"): go back there after save / cancel
+    const fromRequest = router.query.from === "request";
+    const backPath = fromRequest ? "/admin/eventRequest/requestList" : "/admin/event/listing";
     const isEdit = Boolean(eventId);
     const { user } = useUser();
     // Seller / broker events need admin approval (also after every change)
@@ -241,6 +261,8 @@ export default function EventForm({ eventId }) {
                     event_type: event.event_type || "",
                     organizer_name: event.organizer_name || "",
                     brand_name: event.brand_name || "",
+                    contact_phone: event.contact_phone || "",
+                    contact_email: event.contact_email || "",
                     description: event.description || "",
                     event_date: event.event_date ? String(event.event_date).slice(0, 10) : "",
                     end_date: event.end_date ? String(event.end_date).slice(0, 10) : "",
@@ -384,6 +406,13 @@ export default function EventForm({ eventId }) {
         const missing = required.find(([name]) => !String(form[name] || "").trim());
 
         if (missing) return `Please enter the ${missing[1]}.`;
+        const contactPhone = toMobileInput(form.contact_phone);
+        if (contactPhone && !/^[6-9]\d{9}$/.test(contactPhone)) {
+            return "Enter a valid 10-digit contact mobile number (starting with 6, 7, 8 or 9).";
+        }
+        if (form.contact_email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.contact_email.trim())) {
+            return "Enter a valid contact email address.";
+        }
         if (form.end_date < form.event_date) return "End date must be the same as or after the start date.";
         if (form.end_date === form.event_date && form.end_time <= form.start_time) {
             return "End time must be later than start time.";
@@ -418,7 +447,7 @@ export default function EventForm({ eventId }) {
         }
 
         const payload = new FormData();
-        const text = ["title", "event_type", "organizer_name", "brand_name", "description", "event_date",
+        const text = ["title", "event_type", "organizer_name", "brand_name", "contact_phone", "contact_email", "description", "event_date",
             "end_date", "location", "address", "city", "state", "map_url", "expected_footfall",
             "builders_attending", "highlight_other"];
 
@@ -455,7 +484,8 @@ export default function EventForm({ eventId }) {
             const result = isEdit ? await updateAdminEvent(eventId, payload) : await addAdminEvent(payload);
 
             showToast(result?.message);
-            router.push("/admin/event/listing");
+            if (onSaved) onSaved(result);
+            else router.push(backPath);
         } catch (err) {
             console.error("Failed to save event:", err);
 
@@ -470,11 +500,14 @@ export default function EventForm({ eventId }) {
     const bannerUrl = images[0]?.url || "";
 
     return (
-        <div className="pb-5">
+        <div className={embedded ? "" : "pb-5"}>
+            {!embedded && (<>
             <PageTitle
                 breadCrumbItems={[
                     { label: "Dashboard", path: "/admin/dashboard" },
-                    { label: "Events", path: "/admin/event/listing" },
+                    fromRequest
+                        ? { label: "Event Requests", path: "/admin/eventRequest/requestList" }
+                        : { label: "Events", path: "/admin/event/listing" },
                     { label: title, active: true },
                 ]}
                 title={title}
@@ -505,13 +538,15 @@ export default function EventForm({ eventId }) {
                 ))}
             </div>
 
+            </>)}
+
             {loading ? (
                 <div className="mt-5 flex min-h-48 items-center justify-center gap-3 rounded-xl bg-white shadow">
                     <Spinner size="md" color="warning" />
                     <span className="text-sm text-gray-500">Loading event details...</span>
                 </div>
             ) : (
-                <div className="mt-5 grid grid-cols-12 gap-5">
+                <div className={`${embedded ? "" : "mt-5 "}grid grid-cols-12 gap-5`}>
                     {/* Form */}
                     <form
                         onSubmit={handleSubmit}
@@ -558,6 +593,23 @@ export default function EventForm({ eventId }) {
                                     <label htmlFor="brand_name" className={labelClass}>Project / Brand Name (if applicable)</label>
                                     <input id="brand_name" name="brand_name" value={form.brand_name} onChange={handleChange}
                                         placeholder="e.g. Green Valley, Sky Towers" maxLength={255} className={inputClass} />
+                                </div>
+
+                                {/* Shown to visitors only after they register for the event */}
+                                <div>
+                                    <label htmlFor="contact_phone" className={labelClass}>Contact Phone Number</label>
+                                    <input id="contact_phone" name="contact_phone" type="tel" inputMode="numeric"
+                                        value={form.contact_phone}
+                                        onChange={(e) => setField("contact_phone", toMobileInput(e.target.value))}
+                                        placeholder="10-digit mobile number" maxLength={20} className={inputClass} />
+                                    <p className="mb-0 mt-1 text-[11px] text-gray-400">Shared with visitors after they register for this event.</p>
+                                </div>
+
+                                <div>
+                                    <label htmlFor="contact_email" className={labelClass}>Contact Email</label>
+                                    <input id="contact_email" name="contact_email" type="email" value={form.contact_email} onChange={handleChange}
+                                        placeholder="e.g. events@yourcompany.com" maxLength={255} className={inputClass} />
+                                    <p className="mb-0 mt-1 text-[11px] text-gray-400">Shared with visitors after they register for this event.</p>
                                 </div>
 
                                 <div className="md:col-span-2">
@@ -964,12 +1016,22 @@ export default function EventForm({ eventId }) {
                             </div>
 
                             <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                <Link
-                                    href="/admin/event/listing"
-                                    className="flex items-center justify-center rounded-lg border border-gray-300 py-3 text-[15px] font-semibold text-gray-700 transition hover:bg-gray-50"
-                                >
-                                    Cancel
-                                </Link>
+                                {onCancel ? (
+                                    <button
+                                        type="button"
+                                        onClick={onCancel}
+                                        className="flex items-center justify-center rounded-lg border border-gray-300 py-3 text-[15px] font-semibold text-gray-700 transition hover:bg-gray-50"
+                                    >
+                                        Cancel
+                                    </button>
+                                ) : (
+                                    <Link
+                                        href={backPath}
+                                        className="flex items-center justify-center rounded-lg border border-gray-300 py-3 text-[15px] font-semibold text-gray-700 transition hover:bg-gray-50"
+                                    >
+                                        Cancel
+                                    </Link>
+                                )}
 
                                 <button
                                     type="button"

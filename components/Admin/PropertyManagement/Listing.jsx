@@ -221,8 +221,8 @@ export default function Listing() {
                         className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
                     />
 
-                    <input
-                        type="text"
+                    <input autoComplete="off" name="search_query"
+                        type="search"
                         placeholder="Search by title, property ID, location..."
                         value={search}
                         onChange={(e) => {
@@ -300,7 +300,13 @@ export default function Listing() {
                         const address = [property.location, property.city, property.state]
                             .filter(Boolean)
                             .join(", ");
-                        const isReady = property.status?.toLowerCase().includes("ready");
+                        // Top-left badge: listing type (For Sale / For Rent / For Lease)
+                        const listingType = String(property.listing_type || "").trim();
+                        const listingClass = {
+                            sale: "bg-[#E87722]",
+                            rent: "bg-blue-600",
+                            lease: "bg-purple-600",
+                        }[listingType.toLowerCase()] || "bg-gray-700";
 
                         return (
                             <div
@@ -321,11 +327,11 @@ export default function Listing() {
                                         </div>
                                     )}
 
-                                    {property.status && (
+                                    {listingType && (
                                         <span
-                                            className={`absolute left-2.5 top-2.5 max-w-[60%] truncate rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize text-white shadow ${isReady ? "bg-green-700" : "bg-[#E87722]"}`}
+                                            className={`absolute left-2.5 top-2.5 max-w-[60%] truncate rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize text-white shadow ${listingClass}`}
                                         >
-                                            {property.status}
+                                            For {listingType}
                                         </span>
                                     )}
 

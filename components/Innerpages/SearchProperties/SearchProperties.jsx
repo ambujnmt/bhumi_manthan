@@ -25,7 +25,7 @@ export default function SearchProperties() {
                 <div>
                     <HeroCarousel/>
                 </div>
-              <div className="bg-[#eaeff5] py-10">
+              <div className="bg-[#eaeff5] pt-3 pb-5 lg:pt-6 lg:pb-10">
                 <div className="container">
                     <div className="grid grid-cols-12 gap-4">
                         <div className="col-span-12">
@@ -36,7 +36,7 @@ export default function SearchProperties() {
                             <h2 className="text-[28px] font-bold text-[var(--text-color1)]">
                                 {heading} in {filters.city || "India"}
                             </h2>
-                            <p className="text-[16px] text-[var(--text-color2)] mb-4">
+                            <p className="text-[16px] text-[var(--text-color2)] mb-3 lg:mb-4">
                                 Discover verified homes from trusted owners, builders and agents.
                             </p>
                         </div>
@@ -44,15 +44,15 @@ export default function SearchProperties() {
                 </div>
 
                 {/* Search bar */}
-                <div className="container xl:mt-0 lg:mt-0 mt-[50px]">
+                <div className="container">
                     <SearchBar />
                 </div>
               </div>
 
                 {/* Filters + results. Ads (Admin -> Ads, "Search Properties") sit left / right of it */}
                 <SideAds page="search_properties" sticky={false} railClass="lg:mt-11">
-                <div className="min-h-screen mt-5">
-                  <div className="container py-6">
+                <div className="min-h-screen lg:mt-5">
+                  <div className="container py-4 lg:py-6">
                     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
                       {/* Sidebar Filters */}
                       <SearchPropertiesLeftCol />

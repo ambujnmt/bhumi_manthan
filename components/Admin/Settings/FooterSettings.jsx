@@ -148,7 +148,7 @@ const CityPicker = ({ allCities, selectedIds, onChange }) => {
                 ))}
             </div>
 
-            <input
+            <input autoComplete="off" name="search_query" type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search city or state..."

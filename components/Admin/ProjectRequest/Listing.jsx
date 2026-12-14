@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Spinner } from "@heroui/react";
+import { useRouter } from "next/router";
 import { FiCheck, FiEdit3, FiSearch, FiX } from "react-icons/fi";
 import { FaRegImage } from "react-icons/fa";
 import { LuBuilding2, LuCalendarClock, LuEye, LuLayoutGrid, LuMapPin } from "react-icons/lu";
@@ -85,6 +86,8 @@ const projectPrice = (project) =>
 export default function Listing() {
     const can = useAdminPermission();
     const canReview = can("project_requests.edit");
+    const canEditProject = can("projects.edit");
+    const router = useRouter();
 
     const [status, setStatus] = useState("pending");
     const [projects, setProjects] = useState([]);
@@ -246,13 +249,15 @@ export default function Listing() {
             >
                 <FiCheck size={14} /> Approve
             </button>
+            {/* Opens the project edit form (owner / created_by stays the same), back here after save */}
             <button
                 type="button"
-                disabled={project.approval_status === "changes_requested"}
-                onClick={() => openAction("changes", project)}
+                disabled={!canEditProject}
+                title={canEditProject ? "Edit this project" : "No permission to edit projects"}
+                onClick={() => router.push(`/admin/project/projectList?edit=${project.id}&from=request`)}
                 className="flex h-8 items-center justify-center gap-1 rounded-lg border border-blue-600 text-xs font-semibold text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
-                <FiEdit3 size={13} /> Changes
+                <FiEdit3 size={13} /> Edit
             </button>
             <button
                 type="button"
@@ -316,8 +321,8 @@ export default function Listing() {
                     size={16}
                     className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
                 />
-                <input
-                    type="text"
+                <input autoComplete="off" name="search_query"
+                    type="search"
                     placeholder="Search by name, builder, city, seller..."
                     value={search}
                     onChange={(e) => {
@@ -420,6 +425,17 @@ export default function Listing() {
 
                                     <div className="mt-auto pt-3">
                                         {canReview && <div className="mb-2">{reviewButtons(project)}</div>}
+
+                                        {/* Old flow: send a note to the owner asking them to change it */}
+                                        {canReview && project.approval_status !== "changes_requested" && (
+                                            <button
+                                                type="button"
+                                                onClick={() => openAction("changes", project)}
+                                                className="mb-2 w-full text-center text-[11px] font-semibold text-blue-700 hover:underline"
+                                            >
+                                                Ask owner to make changes
+                                            </button>
+                                        )}
 
                                         <button
                                             type="button"

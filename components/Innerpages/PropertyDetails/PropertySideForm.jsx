@@ -15,7 +15,9 @@ const initialForm = {
 const boxClass = "flex items-center gap-3 rounded border-[1px] bg-white px-3 focus-within:border-[var(--primary-color)]";
 
 // propertyId: property detail page; projectSlug: project detail page (same form, same admin inbox)
-export default function PropertySideForm({ propertyId = null, projectSlug = null }) {
+// fill: card stretches to the height of its column (tablet / desktop), submit button at the bottom
+// roomy: ~40px taller (more gap between fields, project detail)
+export default function PropertySideForm({ propertyId = null, projectSlug = null, fill = false, roomy = false }) {
     const [formData, setFormData] = useState(initialForm);
     // From the phone OTP (sent as phone_verification_token)
     const [phoneToken, setPhoneToken] = useState("");
@@ -73,14 +75,14 @@ export default function PropertySideForm({ propertyId = null, projectSlug = null
     };
 
     return (
-        <div className="w-full max-w-sm mx-auto overflow-hidden rounded-md border border-gray-200 bg-white shadow-lg">
+        <div className={`w-full max-w-sm mx-auto overflow-hidden rounded-md border border-gray-200 bg-white shadow-lg ${fill ? "md:flex md:h-full md:flex-col" : ""}`}>
         {/* Header */}
         <div className="bg-[var(--secondary-color)] px-5 py-3">
             <h3 className="text-lg font-semibold text-white">Enquire Now</h3>
         </div>
 
             {/* Form */}
-            <form onSubmit={handleSubmit} noValidate className="space-y-3 p-4 sm:p-5">
+            <form onSubmit={handleSubmit} noValidate className={`${roomy ? "space-y-5 p-4 sm:px-5 sm:py-6" : "space-y-3 p-4 sm:p-5"} ${fill ? "md:flex md:flex-1 md:flex-col" : ""}`}>
                 {/* Name */}
                 <div>
                     <div className={`${boxClass} ${nameError ? "border-red-500" : "border-gray-300"}`}>
@@ -154,7 +156,7 @@ export default function PropertySideForm({ propertyId = null, projectSlug = null
                 <button
                 type="submit"
                 disabled={loading || !canSubmit}
-                className="w-full rounded bg-[var(--primary-color)] py-3 text-base font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                className={`w-full rounded bg-[var(--primary-color)] py-3 text-base font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 ${fill ? "md:!mt-auto" : ""}`}
                 >
                 {loading ? "Submitting..." : phoneToken ? "Submit Enquiry" : "Verify Mobile to Submit"}
                 </button>

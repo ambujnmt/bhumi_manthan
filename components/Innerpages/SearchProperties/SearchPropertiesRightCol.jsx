@@ -23,17 +23,62 @@ import useSearchFilters, {
 } from "../../../utils/useSearchFilters";
 import { formatDistance } from "../../../utils/formatPrice";
 import WishlistButton from "../../Common/WishlistButton";
-import PropertyCardBadge from "../../Common/PropertyCardBadge";
+import { ListingTypeBadge } from "../../Common/PropertyCardBadge";
 import Pagination from "../../Common/Pagination";
 import { cardSpecs, priceInfo } from "../PropertyDetails/PropertySpecs";
 
 // 15 properties per page (search, featured and luxury lists)
 const PER_PAGE = 15;
 
+const shortInr = (value) => {
+  const n = Number(value);
+  if (n >= 10000000) return `₹${+(n / 10000000).toFixed(2)} Cr`;
+  if (n >= 100000) return `₹${+(n / 100000).toFixed(2)} Lac`;
+  return `₹${n.toLocaleString("en-IN")}`;
+};
+
+const plural = (label) => (/s$/i.test(label) || /^pg$/i.test(label) ? label : `${label}s`);
+
+// Search heading from filters: "2 BHK Apartments for Sale" + " under ₹1 Cr"
+// (count and "in Noida" are added around it). Empty `what` -> old "Residential Properties" heading.
+const searchHeading = (filters, tab) => {
+  const types = filters.property_types
+    // Apartment is called "Flats" in search headings (same as the search box suggestions)
+    .map((key) => (key === "apartment" ? "Flats" : tab?.property_types?.find((t) => t.key === key)?.label))
+    .filter(Boolean);
+  const bhk = filters.bedrooms.length === 1 ? `${filters.bedrooms[0]} BHK ` : "";
+  const listing = filters.listing_type.map((l) => String(l).toLowerCase());
+
+  const purpose =
+    tab?.key === "rental" || (listing.length && listing.every((l) => l === "rent"))
+      ? " for Rent"
+      : listing.includes("lease")
+        ? " for Lease"
+        : tab?.key === "residential" || (listing.length === 1 && listing[0] === "sale")
+          ? " for Sale"
+          : "";
+
+  const noun = types.length === 1 ? plural(types[0]) : bhk ? "Flats" : `${tab?.label ? `${tab.label} ` : ""}Properties`;
+  const what = types.length === 1 || bhk || purpose ? `${bhk}${noun}${purpose}` : "";
+
+  const budget =
+    filters.budget_min && filters.budget_max
+      ? ` between ${shortInr(filters.budget_min)} - ${shortInr(filters.budget_max)}`
+      : filters.budget_max
+        ? ` under ${shortInr(filters.budget_max)}`
+        : filters.budget_min
+          ? ` above ${shortInr(filters.budget_min)}`
+          : "";
+
+  return { what, budget };
+};
+
 export default function SearchPropertiesRightCol() {
   const router = useRouter();
-  const { filters, setFilters, isReady, isSearch } = useSearchFilters();
-  const tabLabel = resolveTab(useSearchOptions(), filters.type)?.label; // category group
+  const { filters, setFilters, resetFilters, isReady, isSearch } = useSearchFilters();
+  const searchTab = resolveTab(useSearchOptions(), filters.type);
+  const tabLabel = searchTab?.label; // category group
+  const searchTitle = searchHeading(filters, searchTab); // "Flats for Sale" (like 99acres)
 
   // ?featured=1 / ?luxury=1 (homepage "View All" buttons) -> only that section
   const featuredOnly = router.query.featured === "1";
@@ -341,7 +386,10 @@ export default function SearchPropertiesRightCol() {
               {loading
                 ? <span className="inline-block h-7 w-64 max-w-full animate-pulse rounded bg-gray-200 align-middle" aria-label="Loading properties" />
                 : isSearch
-                  ? `${total} ${tabLabel ? `${tabLabel} Properties` : "Properties"}${where ? ` in ${where}` : ""}`
+                  ? searchTitle.what
+                    // "3 BHK Flats for Sale in Gurgaon under ₹1 Cr (5)": count at the end reads better after a BHK number
+                    ? `${searchTitle.what}${where ? ` in ${where}` : ""}${searchTitle.budget} (${total})`
+                    : `${total} ${tabLabel ? `${tabLabel} Properties` : "Properties"}${where ? ` in ${where}` : ""}${searchTitle.budget}`
                   : `${total} ${sectionLabel}Properties Found${nearby ? " Near You" : ""}`}
             </h1>
 
@@ -525,6 +573,15 @@ export default function SearchPropertiesRightCol() {
               <p className="text-sm text-gray-500">
                 No properties found matching your search. Try removing a filter or choosing another locality.
               </p>
+              {isSearch && (
+                <button
+                  type="button"
+                  onClick={() => resetFilters({ type: filters.type })}
+                  className="mt-[12px] inline-flex items-center gap-2 rounded-lg bg-[#E87722] px-[16px] py-[8px] text-sm font-semibold text-white transition hover:bg-[#cf681b]"
+                >
+                  Reset Filters
+                </button>
+              )}
             </div>
           )}
 
@@ -551,30 +608,26 @@ export default function SearchPropertiesRightCol() {
 
                     <div className="relative h-44 w-full overflow-hidden">
 
-                      {property.main_image ? (
-                        <img
-                          src={property.main_image}
-                          alt={property.title || "Property"}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-gray-100">
-                          <span className="text-xs text-gray-400">
-                            No Image Available
-                          </span>
-                        </div>
-                      )}
+                      <NextLink href={`/web/propertyDetail/${property.slug || property.id}`} className="block h-full w-full" aria-label={property.title || "Property"}>
+                        {property.main_image ? (
+                          <img
+                            src={property.main_image}
+                            alt={property.title || "Property"}
+                            className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center bg-gray-100">
+                            <span className="text-xs text-gray-400">
+                              No Image Available
+                            </span>
+                          </div>
+                        )}
+                      </NextLink>
 
-                      {/* Status */}
+                      {/* Listing type (For Sale / Rent / Lease) in place of the card badge */}
+                      <ListingTypeBadge property={property} className="absolute left-3 top-3 max-w-[60%]" />
 
-                      <span className="absolute left-3 top-3 rounded-md uppercase bg-[#009449] px-2 py-0.5 text-[11px] font-normal text-white">
-                        {property.status || "Verified"}
-                      </span>
-
-                      {/* Admin "Card Badge" */}
-                      <PropertyCardBadge property={property} className="absolute left-3 top-10 max-w-[60%]" />
-
-                      {/* Heart */}
+                      {/* Save (wishlist) */}
 
                       <WishlistButton propertyId={property.id} className="absolute right-3 top-3" />
 
@@ -600,7 +653,9 @@ export default function SearchPropertiesRightCol() {
                       </div>
 
                       <h3 className="mb-1 text-sm font-semibold text-gray-900">
-                        {property.title || "Property"}
+                        <NextLink href={`/web/propertyDetail/${property.slug || property.id}`} className="text-gray-900 no-underline hover:text-gray-900 hover:underline">
+                          {property.title || "Property"}
+                        </NextLink>
                       </h3>
 
                       <p className="mb-3 flex items-center gap-1 text-xs text-gray-500">
@@ -677,26 +732,24 @@ export default function SearchPropertiesRightCol() {
 
                     <div className="relative h-48 w-full shrink-0 overflow-hidden sm:h-auto sm:w-64">
 
-                      {property.main_image ? (
-                        <img
-                          src={property.main_image}
-                          alt={property.title || "Property"}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-gray-100">
-                          <span className="text-xs text-gray-400">
-                            No Image Available
-                          </span>
-                        </div>
-                      )}
+                      <NextLink href={`/web/propertyDetail/${property.slug || property.id}`} className="block h-full w-full" aria-label={property.title || "Property"}>
+                        {property.main_image ? (
+                          <img
+                            src={property.main_image}
+                            alt={property.title || "Property"}
+                            className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center bg-gray-100">
+                            <span className="text-xs text-gray-400">
+                              No Image Available
+                            </span>
+                          </div>
+                        )}
+                      </NextLink>
 
-                      <span className="absolute left-3 top-3 rounded-md uppercase bg-[#009449] px-2 py-0.5 text-[11px] font-normal text-white">
-                        {property.status || "Verified"}
-                      </span>
-
-                      {/* Admin "Card Badge" */}
-                      <PropertyCardBadge property={property} className="absolute left-3 top-10 max-w-[60%]" />
+                      {/* Listing type (For Sale / Rent / Lease) in place of the card badge */}
+                      <ListingTypeBadge property={property} className="absolute left-3 top-3 max-w-[60%]" />
 
                       {/* Distance from visitor (same as home "Near You" cards) */}
                       <DistanceBadge km={property.distance_km} />
@@ -728,7 +781,9 @@ export default function SearchPropertiesRightCol() {
                         </div>
 
                         <h3 className="mb-1 text-sm font-semibold text-gray-900">
-                          {property.title || "Property"}
+                          <NextLink href={`/web/propertyDetail/${property.slug || property.id}`} className="text-gray-900 no-underline hover:text-gray-900 hover:underline">
+                            {property.title || "Property"}
+                          </NextLink>
                         </h3>
 
                         <p className="mb-3 flex items-center gap-1 text-xs text-gray-500">

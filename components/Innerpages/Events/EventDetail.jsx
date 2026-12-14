@@ -21,7 +21,9 @@ import {
     googleCalendarUrl,
     isUpcomingEvent,
     mapUrl,
+    EVENT_FALLBACK_IMAGE,
 } from "./eventUtils";
+import EventImage from "./EventImage";
 import SideAds from "../../Common/Ads/SideAds";
 import useUserLocation from "../../../utils/useUserLocation";
 import { getEvents } from "../../../utils/fetchApi";
@@ -60,7 +62,7 @@ export default function EventDetail({ event, moreEvents: serverMoreEvents = [] }
 
     // null = not checked / nothing nearby -> server list; [] = only this event is nearby -> section hidden
     const moreEvents = nearbyEvents ?? serverMoreEvents;
-    const images = event.images?.length ? event.images : event.image ? [{ url: event.image }] : [];
+    const images = event.images?.length ? event.images : [{ url: event.image || EVENT_FALLBACK_IMAGE }];
     const [activeImage, setActiveImage] = useState(0);
 
     const infoItems = [
@@ -159,7 +161,7 @@ export default function EventDetail({ event, moreEvents: serverMoreEvents = [] }
                     {images.length > 0 && (
                         <SideAds page="event_detail" sticky={false} railClass="lg:mt-0" wrapClass="">
                             <div>
-                                <img
+                                <EventImage
                                     src={images[activeImage]?.url}
                                     alt={event.title}
                                     className="w-full h-[260px] sm:h-[420px] rounded-2xl object-cover shadow-md"
@@ -174,7 +176,7 @@ export default function EventDetail({ event, moreEvents: serverMoreEvents = [] }
                                                 onClick={() => setActiveImage(index)}
                                                 className={`h-16 w-24 shrink-0 overflow-hidden rounded-lg border-2 ${index === activeImage ? "border-[var(--primary-color)]" : "border-transparent"}`}
                                             >
-                                                <img src={image.url} alt="" className="h-full w-full object-cover" />
+                                                <EventImage src={image.url} alt="" className="h-full w-full object-cover" />
                                             </button>
                                         ))}
                                     </div>
@@ -244,7 +246,7 @@ export default function EventDetail({ event, moreEvents: serverMoreEvents = [] }
 
                 {/* Sidebar */}
                 <aside className="col-span-12 space-y-6 lg:col-span-4">
-                    <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-md">
+                    <div className="rounded-2xl border border-gray-100 bg-white px-4 py-5 shadow-md">
                         <h2 className="text-[16px] font-bold text-[var(--text-color1)]">Event Details</h2>
 
                         <ul className="mt-4 space-y-4">

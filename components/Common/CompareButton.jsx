@@ -4,7 +4,7 @@ import { MdCompareArrows } from "react-icons/md";
 import { FiCheck } from "react-icons/fi";
 import { useCompare } from "../../context/CompareContext";
 
-// Compact button (h-10, same height as the wishlist heart). Added -> "View List" link next to it.
+// Compact button (h-10, same height as the wishlist save button). Added -> "View List" link next to it.
 export default function CompareButton({ propertyId, className = "" }) {
   const { ids, toggleCompare } = useCompare();
   const [saving, setSaving] = useState(false);

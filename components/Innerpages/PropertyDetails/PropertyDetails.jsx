@@ -508,8 +508,8 @@ export default function PropertyDetails({ clientSeo = false, onEvents }) {
                         </div>
                         {/* // Slider section */}
 
-                        {/* Form section */}
-                        <div className="xl:col-span-4 lg:col-span-4 md:col-span-4 col-span-12">
+                        {/* Form section: Enquire Now card ends level with the Project Highlights box */}
+                        <div className="xl:col-span-4 lg:col-span-4 md:col-span-4 col-span-12 md:flex md:flex-col">
                             <div className="mx-auto mb-4 w-full max-w-sm">
                                 <BookAppointmentButton
                                     bookableType="property"
@@ -521,7 +521,9 @@ export default function PropertyDetails({ clientSeo = false, onEvents }) {
                                     className="w-full"
                                 />
                             </div>
-                            <PropertySideForm propertyId={id} />
+                            <div className="md:flex-1">
+                                <PropertySideForm propertyId={id} fill />
+                            </div>
                         </div>
                         {/* // Form section */}
                     </div>
@@ -606,6 +608,7 @@ export default function PropertyDetails({ clientSeo = false, onEvents }) {
                 properties={[property, ...similarProperties]}
                 propertiesNearby={false}
                 className="mt-10"
+                grey
             />
 
             {/* Floating chat button (same flow as Contact Seller) */}

@@ -9,24 +9,23 @@ import {
   FiLock,
   FiArrowLeft,
 } from "react-icons/fi";
+import { useRouter } from "next/router";
 import { forgotPassword } from "@/utils/fetchApi";
+import { openLoginPopup } from "@/utils/loginPopup";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const router = useRouter();
 
-useEffect(() => {
-  if (!successMessage) return;
-
-  const timer = setTimeout(() => {
-    setSuccessMessage("");
-    setEmail("");
-  }, 3000);
-
-  return () => clearTimeout(timer);
-}, [successMessage]);
+  // Email typed in the login popup comes as ?email=
+  useEffect(() => {
+    if (!router.isReady) return;
+    const fromLogin = typeof router.query.email === "string" ? router.query.email : "";
+    if (fromLogin) setEmail(fromLogin);
+  }, [router.isReady, router.query.email]);
 
   const handleForgotPassword = async (e) => {
     e.preventDefault();
@@ -48,11 +47,11 @@ useEffect(() => {
 
       if (response.success) {
         setSuccessMessage(
-          response.data.message 
+          response.data?.message || "If an account exists with this email, a reset link has been sent. Please check your inbox."
         );
       } else {
         setErrorMessage(
-          response.data?.message
+          response.data?.message || "Unable to send the reset link. Please try again."
         );
       }
     } catch {
@@ -63,27 +62,22 @@ useEffect(() => {
   };
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-50 px-4 py-10">
-      {/* Background decoration */}
-      <div className="pointer-events-none absolute -left-28 -top-28 h-80 w-80 rounded-full bg-orange-200/40 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-32 -right-24 h-96 w-96 rounded-full bg-blue-200/40 blur-3xl" />
+    <main className="relative flex h-dvh items-center justify-center overflow-y-auto bg-slate-50 px-4 py-4">
 
-      <div className="relative grid w-full max-w-5xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-200/70 md:grid-cols-2">
+      <div className="relative grid max-h-full w-full max-w-5xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-200/70 md:grid-cols-2">
         {/* Left panel */}
-        <section className="relative hidden flex-col justify-between overflow-hidden bg-[#001737] p-10 text-white md:flex lg:p-12">
-          <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full border border-white/10" />
-          <div className="absolute -bottom-24 -left-20 h-72 w-72 rounded-full border border-white/10" />
+        <section className="relative hidden flex-col justify-between overflow-hidden bg-[#001737] p-8 text-white md:flex">
 
           <Link href="/" className="relative z-10 inline-flex w-fit">
             <img
               src="/assets/img/logo.png"
-              alt="Bhoomi Manthan"
-              className="h-12 max-w-48 object-contain brightness-0 invert"
+              alt="Bhumi Manthan"
+              className="h-10 max-w-40 object-contain brightness-0 invert"
             />
           </Link>
 
-          <div className="relative z-10 py-12">
-            <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20">
+          <div className="relative z-10 py-6">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20">
               <FiLock sx={{ fontSize: 34 }} />
             </div>
 
@@ -91,13 +85,13 @@ useEffect(() => {
               Account Recovery
             </p>
 
-            <h1 className="max-w-sm text-4xl font-bold leading-tight lg:text-5xl">
+            <h1 className="max-w-sm text-3xl font-bold leading-tight lg:text-4xl">
               Let&apos;s get you back on track.
             </h1>
 
-            <p className="mt-5 max-w-sm text-base leading-7 text-slate-300">
+            <p className="mt-4 max-w-sm text-sm leading-6 text-slate-300">
               Forgot your password? No worries. We&apos;ll help you securely
-              regain access to your Bhoomi Manthan account.
+              regain access to your Bhumi Manthan account.
             </p>
           </div>
 
@@ -107,21 +101,21 @@ useEffect(() => {
         </section>
 
         {/* Right panel */}
-        <section className="flex items-center justify-center p-6 sm:p-10 lg:p-14">
+        <section className="flex items-center justify-center p-6 sm:p-8 lg:p-10">
           <div className="w-full max-w-md">
             {/* Mobile logo */}
-            <div className="mb-9 flex justify-center md:hidden">
+            <div className="mb-5 flex justify-center md:hidden">
               <Link href="/">
                 <img
-                  src="/assets/Images/logo.avif"
-                  alt="Bhoomi Manthan"
-                  className="h-12 max-w-48 object-contain"
+                  src="/assets/img/logo.png"
+                  alt="Bhumi Manthan"
+                  className="h-10 max-w-40 object-contain"
                 />
               </Link>
             </div>
 
-            <div className="mb-8">
-              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-orange-50 text-[#E87722]">
+            <div className="mb-5">
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-[#E87722]">
                 <FiLock sx={{ fontSize: 28 }} />
               </div>
 
@@ -129,17 +123,17 @@ useEffect(() => {
                 Password Recovery
               </p>
 
-              <h2 className="text-3xl font-bold tracking-tight text-slate-900">
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900">
                 Forgot password?
               </h2>
 
-              <p className="mt-3 text-sm leading-6 text-slate-500">
+              <p className="mt-2 text-sm leading-6 text-slate-500">
                 Enter the email address associated with your account. We&apos;ll
                 send you a secure link to reset your password.
               </p>
             </div>
 
-            <form onSubmit={handleForgotPassword} className="space-y-5">
+            <form onSubmit={handleForgotPassword} className="space-y-4">
               <TextField
                 fullWidth
                 required
@@ -188,17 +182,16 @@ useEffect(() => {
               {successMessage && (
                 <div
                   role="status"
-                  className="flex items-start  text-green-600"
+                  className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700"
                 >
-             
-                  <p>{successMessage}</p>
+                  {successMessage}
                 </div>
               )}
 
               {errorMessage && (
                 <div
                   role="alert"
-                  className=" text-red-700"
+                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
                 >
                   {errorMessage}
                 </div>
@@ -219,9 +212,13 @@ useEffect(() => {
               </p>
             </form>
 
-            <div className="mt-8 border-t border-slate-100 pt-6 text-center">
+            <div className="mt-3 border-t border-slate-100 pt-3 text-center">
               <Link
                 href="/?login=1"
+                onClick={(event) => {
+                  // Login popup opens right here (falls back to the link if not ready)
+                  if (openLoginPopup()) event.preventDefault();
+                }}
                 className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 transition hover:text-[#E87722]"
               >
                 <FiArrowLeft sx={{ fontSize: 18 }} />

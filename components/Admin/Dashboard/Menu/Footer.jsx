@@ -4,6 +4,9 @@ import { AiFillHeart } from "react-icons/ai";
 
 export default function Footer() {
   return (
+    // Content above scrolls and has a scrollbar on the right; reserve the same
+    // gutter here so the footer's right edge lines up with the cards above.
+    <div className="overflow-hidden pt-1 [scrollbar-gutter:stable]">
     <Card className="mx-4 mb-3">
       <div className="rounded-3xl">
         <div className="px-3 sm:px-4 py-4">
@@ -27,5 +30,6 @@ export default function Footer() {
         </div>
       </div>
     </Card>
+    </div>
   );
 }

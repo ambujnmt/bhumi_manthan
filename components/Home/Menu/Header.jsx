@@ -4,9 +4,10 @@ import { Link } from "@heroui/react";
 import NextLink from "next/link";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { FaArrowRight, FaChevronDown, FaBars, FaTimes } from "react-icons/fa";
-import { FiGrid, FiHeart, FiLogOut } from "react-icons/fi";
+import { FiGrid, FiBookmark, FiLogOut } from "react-icons/fi";
 import { useUser } from "../../../context/UserContext";
 import { useWishlist } from "../../../context/WishlistContext";
+
 import { useCompare } from "../../../context/CompareContext";
 import { MdCompareArrows } from "react-icons/md";
 import LogoutConfirm from "../../Common/LogoutConfirm";
@@ -217,7 +218,7 @@ export default function Header({ events = [] }) {
       title="Wishlist"
       className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--primary-color)] transition-colors hover:bg-[#FFECD3]"
     >
-      <FiHeart size={20} aria-hidden="true" />
+      <FiBookmark size={20} aria-hidden="true" />
       {wishlistIds.length > 0 && (
         <span className="absolute -right-[2px] -top-[2px] flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-[4px] text-[10px] font-bold leading-none text-white" aria-hidden="true">
           {wishlistIds.length > 99 ? "99+" : wishlistIds.length}
@@ -353,7 +354,7 @@ const handleLogout = () => {
 
   setMobileOpen(false);
 
-  // Home page with login popup open (StickyLoginForm reads ?login=1)
+  // Home page, login popup stays closed after logout
   router.push("/");
 };
   return (
@@ -410,7 +411,7 @@ const handleLogout = () => {
                   <Link href="/" className="flex items-center gap-3 shrink-0">
                     <img
                       src={siteLogo}
-                      alt="Bhoomi Manthan"
+                      alt="Bhumi Manthan"
                       className="lg:w-[200px] w-[130px] h-[auto]"
                     />
                   </Link>
@@ -1003,7 +1004,7 @@ const handleLogout = () => {
               {/* Apply Now &nbsp; <FaHandPointer size={14} /> */}
               <img
                 src={siteLogo}
-                alt="Bhoomi Manthan"
+                alt="Bhumi Manthan"
                 className="lg:w-[200px] w-[130px] h-[auto]"
               />
             </Link>

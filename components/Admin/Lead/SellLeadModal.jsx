@@ -138,7 +138,7 @@ export default function SellLeadModal({ lead, options, onClose, onSold }) {
                         </label>
                         <div className="relative mt-1">
                             <FiSearch size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
-                            <input
+                            <input name="search_query" type="search"
                                 id="sell_buyer_search"
                                 value={buyerSearch}
                                 onChange={(e) => setBuyerSearch(e.target.value)}

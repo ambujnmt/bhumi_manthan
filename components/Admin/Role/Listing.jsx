@@ -17,6 +17,7 @@ import { FaPen } from "react-icons/fa";
 import { FaRegTrashCan } from "react-icons/fa6";
 import { FiPlus } from "react-icons/fi";
 import Tmodal from "../../Tmodal/Tmodal";
+import StrongPasswordInput, { passwordIssue } from "../StrongPasswordInput";
 
 const ACTIONS = ["view", "create", "edit", "delete"];
 
@@ -201,6 +202,12 @@ export default function Listing() {
 
                 if (editingItem && !payload.password) {
                     delete payload.password;
+                }
+
+                // New user: strong password required; edit: only when a new one is typed
+                if (payload.password !== undefined) {
+                    const issue = passwordIssue(payload.password);
+                    if (issue) throw new Error(issue);
                 }
 
                 const res = await saveAdminStaff(payload, editingItem?.id);
@@ -646,13 +653,6 @@ export default function Listing() {
                                 { name: "name", label: "Name", placeholder: "Enter name", required: true },
                                 { name: "email", label: "Email", type: "email", placeholder: "Enter email", required: true },
                                 { name: "phone", label: "Phone", type: "tel", placeholder: "Enter phone", required: true },
-                                {
-                                    name: "password",
-                                    label: "Password",
-                                    type: "password",
-                                    placeholder: editingItem ? "Leave blank to keep current" : "Min 8 characters",
-                                    required: !editingItem,
-                                },
                             ].map((field) => (
                                 <div key={field.name}>
                                     <label htmlFor={`staff_${field.name}`} className={labelClass}>
@@ -671,6 +671,16 @@ export default function Listing() {
                                     />
                                 </div>
                             ))}
+
+                            <StrongPasswordInput
+                                id="staff_password"
+                                value={staffForm.password}
+                                onChange={(password) => setStaffForm((previous) => ({ ...previous, password }))}
+                                required={!editingItem}
+                                optional={Boolean(editingItem)}
+                                inputClass={inputClass}
+                                labelClass={labelClass}
+                            />
 
                             <div>
                                 <label htmlFor="staff_role" className={labelClass}>

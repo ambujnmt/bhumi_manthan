@@ -3,6 +3,7 @@ import React from "react";
 import { FaArrowRight, FaClock, FaMapMarkerAlt, FaUsers } from "react-icons/fa";
 import { FiNavigation } from "react-icons/fi";
 import { dateBadge, eventVenue, formatEventTime, isEventLive, isUpcomingEvent } from "./eventUtils";
+import EventImage from "./EventImage";
 import { formatDistance } from "../../../utils/formatPrice";
 import useNow from "../../../utils/useNow";
 import LiveBadge from "../../Common/LiveBadge";
@@ -22,8 +23,8 @@ export default function EventCard({ event }) {
     return (
         <div className={`group flex h-full flex-col overflow-hidden rounded-2xl border bg-white shadow-[0_6px_24px_rgba(18,48,95,0.08)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_14px_34px_rgba(18,48,95,0.16)] ${live ? "border-red-300 ring-2 ring-red-500/20" : "border-gray-100"}`}>
             <NextLink href={href} className="relative block overflow-hidden no-underline">
-                <img
-                    src={event.image || "/assets/img/blog-img1.png"}
+                <EventImage
+                    src={event.image}
                     alt={event.title}
                     className={`h-48 w-full object-cover transition duration-500 group-hover:scale-105 ${upcoming ? "" : "grayscale-[50%]"}`}
                 />

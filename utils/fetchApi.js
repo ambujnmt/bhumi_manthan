@@ -381,8 +381,9 @@ export const getCities = async ({ popular = false, state = "", limit = 100 } = {
 };
 
 // bhumi-state-list (frontend)
-export const getStates = async (withCities = false) => {
-  const response = await fetch(`${BASE_URL}states${withCities ? "?with_cities=1" : ""}`, {
+// namesOnly: state + city names only (filters), much smaller answer
+export const getStates = async (withCities = false, namesOnly = false) => {
+  const response = await fetch(`${BASE_URL}states${withCities ? `?with_cities=1${namesOnly ? "&names_only=1" : ""}` : ""}`, {
     method: "GET",
     headers: {
       Accept: "application/json",
@@ -397,24 +398,47 @@ export const getStates = async (withCities = false) => {
 
   return data;
 };
+
+// Same GET again within `ttl` -> the first answer is reused (browser only).
+// Header / footer settings are fetched by every page: one request per few minutes, not per page.
+// A failed request is not kept, so the next call tries again.
+const sharedResponses = new Map();
+
+const sharedGet = (key, load, ttl = 5 * 60 * 1000) => {
+  if (typeof window === "undefined") return load();
+
+  const hit = sharedResponses.get(key);
+
+  if (hit && Date.now() - hit.at < ttl) return hit.promise;
+
+  const promise = load();
+
+  sharedResponses.set(key, { promise, at: Date.now() });
+  promise.catch(() => sharedResponses.delete(key));
+
+  return promise;
+};
+
+const getSettingsJson = (path) =>
+  sharedGet(path, async () => {
+    const response = await fetch(`${BASE_URL}${path}`, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+      },
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data?.message);
+    }
+
+    return data;
+  });
 
 // bhumi-footer-settings (frontend)
-export const getFooter = async () => {
-  const response = await fetch(`${BASE_URL}settings/footer`, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-    },
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data?.message);
-  }
-
-  return data;
-};
+export const getFooter = () => getSettingsJson("settings/footer");
 
 /*
 |--------------------------------------------------------------------------
@@ -443,7 +467,8 @@ const cmsGet = async (path) => {
 
 // Contact Us page: address / phone / email from Footer Settings
 export const fetchContactSettings = async () => {
-  const res = await cmsGet("settings/footer");
+  // Same answer as the footer (one request for both)
+  const res = await getFooter().catch(() => ({ status: false }));
 
   const contact = mergeFooter(res?.status ? res?.data?.footer : null).contact;
 
@@ -539,6 +564,33 @@ export const submitEnquiryForm = async (payload) => {
   }
 };
 
+// Event detail "Register for this Event" (OTP-verified, like Get Number):
+// POST /api/events/register -> data: { event, attendees, contact: { name, brand, phone, email, contact_of } | null }
+export const registerForEvent = async (payload) => {
+  try {
+    const response = await fetch(`${BASE_URL}events/register`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (response.status === 429) {
+      return { status: false, message: "Too many requests. Please try again in a minute." };
+    }
+
+    return data;
+  } catch (error) {
+    console.error("Event registration error:", error);
+
+    return { status: false, message: "Something went wrong. Please try again." };
+  }
+};
+
 // Privacy Policy page: { title, content }
 export const fetchPrivacyPolicies = async () => cmsGet("settings/page/privacy_policy");
 
@@ -569,22 +621,7 @@ export const detectLocation = async (signal) => {
 };
 
 // bhumi-header-settings (frontend)
-export const getHeader = async () => {
-  const response = await fetch(`${BASE_URL}settings/header`, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-    },
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data?.message);
-  }
-
-  return data;
-};
+export const getHeader = () => getSettingsJson("settings/header");
 
 // bhumi-nearby-home (website + mobile): { latitude, longitude, radius }
 export const getNearbyHome = async ({ latitude, longitude, radius = 50 }) => {
@@ -1202,8 +1239,12 @@ const agentRequest = async (path, options = {}) => {
 };
 
 // location { latitude, longitude, radius } -> agents near user, else all (top rated first)
-export const getNearbyAgents = (location = null, limit = 8) => {
+// section "home" = "Top Rated Sellers & Brokers" section: follows Admin -> Featured Sellers & Brokers
+// (paid featured ones first / only, card gets featured: true)
+export const getNearbyAgents = (location = null, limit = 8, section = "") => {
   const params = new URLSearchParams({ limit: String(limit) });
+
+  if (section) params.set("section", section);
 
   if (location?.latitude != null && location?.longitude != null) {
     params.set("latitude", String(location.latitude));
@@ -1211,7 +1252,10 @@ export const getNearbyAgents = (location = null, limit = 8) => {
     params.set("radius", String(location.radius ?? 50));
   }
 
-  return agentRequest(`/nearby?${params.toString()}`);
+  // Same list asked twice in a row (location object re-created) -> one request
+  const path = `/nearby?${params.toString()}`;
+
+  return sharedGet(`agents${path}|${Cookies.get("accessToken") || ""}`, () => agentRequest(path), 30 * 1000);
 };
 
 export const getAgentDetail = (key) => agentRequest(`/${encodeURIComponent(key)}`);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import NextLink from "next/link";
-import { FiCalendar, FiHeart, FiMessageCircle, FiUsers } from "react-icons/fi";
+import { FiCalendar, FiBookmark, FiMessageCircle, FiUsers } from "react-icons/fi";
 import { useUser } from "../../../context/UserContext";
 import { useWishlist } from "../../../context/WishlistContext";
 import { getMyAppointments } from "../../../modules/appointments/api";
@@ -135,7 +135,7 @@ export default function DashboardOverview() {
       <p className="mb-[20px] text-sm text-[#62748E]">Here is what is happening with your account.</p>
 
       <div className="mb-[20px] grid grid-cols-1 gap-[16px] sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard href={`/user/myWishlist/myWishlist/${user.id}`} icon={FiHeart} label="Saved properties" value={idsLoaded ? ids.length : null} />
+        <StatCard href={`/user/myWishlist/myWishlist/${user.id}`} icon={FiBookmark} label="Saved properties" value={idsLoaded ? ids.length : null} />
         <StatCard href="/user/appointments" icon={FiCalendar} label="Upcoming appointments" value={appointments?.pagination.total} />
         <StatCard href={`/web/profile/${user.id}?tab=chat`} icon={FiMessageCircle} label="Unread messages" value={unread} />
         <StatCard

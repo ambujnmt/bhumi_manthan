@@ -34,6 +34,17 @@ const POST_PROPERTY_HREF = "/?login=1";
 const DISMISS_KEY = "loginPopupDismissedAt";
 const DISMISS_DURATION = 24 * 60 * 60 * 1000;
 
+// Logged out in the last few seconds (UserContext logout): no automatic popup
+const LOGOUT_QUIET_MS = 10000;
+const justLoggedOut = () => {
+  try {
+    const at = Number(sessionStorage.getItem("bm_logged_out_at"));
+    return at > 0 && Date.now() - at < LOGOUT_QUIET_MS;
+  } catch (error) {
+    return false;
+  }
+};
+
 const wasDismissedRecently = () => {
   try {
     const dismissedAt = Number(localStorage.getItem(DISMISS_KEY));
@@ -92,6 +103,9 @@ export default function StickyLoginForm({ autoOpen = false }) {
     // Agar user ne pichhle 24 ghante me popup band kiya tha to auto-open mat karo
     if (wasDismissedRecently()) return;
 
+    // Abhi logout kiya hai: popup apne aap mat kholo
+    if (justLoggedOut()) return;
+
     const timer = setTimeout(() => {
       setOpen(true);
     }, 600);
@@ -118,9 +132,14 @@ export default function StickyLoginForm({ autoOpen = false }) {
   useEffect(() => {
     if (!loginParam || user || accessToken) return;
 
-    setError("");
-    setNextPath(safeNext(nextParam));
-    setOpen(true);
+    // Right after logout (protected page sent here with ?login=1): only clean the URL
+    const quiet = justLoggedOut();
+
+    if (!quiet) {
+      setError("");
+      setNextPath(safeNext(nextParam));
+      setOpen(true);
+    }
 
     // Drop login / next from the address bar (no navigation, so a page change
     // still in progress cannot cancel it); next is kept in state for after login
@@ -162,6 +181,18 @@ export default function StickyLoginForm({ autoOpen = false }) {
     markDismissed();
     setOpen(false);
   };
+
+  // Popup open: lock the page behind it (no second scrollbar on the right)
+  useEffect(() => {
+    if (!open) return;
+
+    const { overflow } = document.body.style;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = overflow;
+    };
+  }, [open]);
 
   // Close popup using Escape key.
   useEffect(() => {
@@ -287,7 +318,7 @@ export default function StickyLoginForm({ autoOpen = false }) {
       {/* Login Popup */}
       {open && (
         <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
               dismissPopup();
@@ -298,7 +329,7 @@ export default function StickyLoginForm({ autoOpen = false }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="login-title"
-            className="relative my-auto w-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-2xl animate-[loginPopup_0.4s_ease-out]"
+            className="relative my-auto max-h-[calc(100dvh-2rem)] w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-2xl animate-[loginPopup_0.4s_ease-out]"
           >
             {/* Close Button */}
             <button
@@ -313,31 +344,31 @@ export default function StickyLoginForm({ autoOpen = false }) {
 
             <div className="grid md:grid-cols-2">
               {/* Left Design Section */}
-              <div className="relative hidden min-h-[520px] overflow-hidden bg-gradient-to-br from-[var(--primary-color)] via-[#102c50] to-[var(--secondary-color)] p-10 text-white md:flex md:flex-col md:justify-between">
+              <div className="relative hidden min-h-[460px] overflow-hidden bg-gradient-to-br from-[var(--primary-color)] via-[#102c50] to-[var(--secondary-color)] p-8 text-white [@media(max-height:720px)]:min-h-0 [@media(max-height:720px)]:p-6 md:flex md:flex-col md:justify-between">
                 <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full border-[35px] border-white/5" />
                 <div className="absolute -bottom-24 -left-20 h-80 w-80 rounded-full border-[45px] border-white/5" />
                 <div className="absolute right-10 top-44 h-20 w-20 rounded-full bg-orange-400/10 blur-xl" />
 
                 <div className="relative z-10">
-                  <div className="mb-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20 backdrop-blur">
-                    <FiShield className="text-3xl text-orange-300" />
+                  <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 [@media(max-height:720px)]:mb-3 [@media(max-height:720px)]:h-10 [@media(max-height:720px)]:w-10 ring-1 ring-white/20 backdrop-blur">
+                    <FiShield className="text-2xl text-orange-300" />
                   </div>
 
                   <p className="mb-3 text-xs font-bold uppercase tracking-[0.25em] text-orange-300">
-                    Bhoomi Manthan
+                    Bhumi Manthan
                   </p>
 
                   <h2 className="max-w-sm text-4xl font-bold leading-tight tracking-tight">
                     Your next property starts here.
                   </h2>
 
-                  <p className="mt-5 max-w-sm text-sm leading-7 text-slate-300">
+                  <p className="mt-3 max-w-sm text-sm leading-6 text-slate-300 [@media(max-height:720px)]:mt-2">
                     Login to save favourites, compare listings and
                     contact owners.
                   </p>
                 </div>
 
-                <div className="relative z-10 space-y-4">
+                <div className="relative z-10 space-y-3 [@media(max-height:720px)]:space-y-2">
                   {[
                     "Secure account access",
                     "Personalized experience",
@@ -357,12 +388,12 @@ export default function StickyLoginForm({ autoOpen = false }) {
               </div>
 
               {/* Right Login Form */}
-              <div className="flex flex-col justify-center px-6 py-12 sm:px-10 md:px-9 lg:px-12">
-                <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-[var(--primary-color)] md:hidden">
+              <div className="flex flex-col justify-center px-6 py-8 sm:px-10 md:px-9 lg:px-10 [@media(max-height:720px)]:py-5 [@media(max-height:620px)]:py-4">
+                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 [@media(max-height:720px)]:mb-2 [@media(max-height:720px)]:h-10 [@media(max-height:720px)]:w-10 text-[var(--primary-color)] md:hidden">
                   <FiLogIn className="text-2xl" />
                 </div>
 
-                <div className="mb-8">
+                <div className="mb-4 [@media(max-height:720px)]:mb-3">
                   <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-orange-50 px-3 py-1.5 text-xs font-semibold text-[var(--primary-color)]">
                     <span className="h-2 w-2 rounded-full bg-orange-500" />
                     MEMBER LOGIN
@@ -370,13 +401,13 @@ export default function StickyLoginForm({ autoOpen = false }) {
 
                   <h2
                     id="login-title"
-                    className="text-3xl font-bold tracking-tight text-slate-900"
+                    className="mb-0 text-2xl font-bold tracking-tight text-slate-900 [@media(max-height:620px)]:text-xl"
                   >
                     Sign in to your account
                   </h2>
 
-                  <p className="mt-2 text-sm leading-6 text-slate-500">
-                    Enter your details to continue to Bhoomi Manthan.
+                  <p className="mb-0 mt-1.5 text-sm leading-6 text-slate-500">
+                    Enter your details to continue to Bhumi Manthan.
                   </p>
                 </div>
 
@@ -389,7 +420,7 @@ export default function StickyLoginForm({ autoOpen = false }) {
                   </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="space-y-5">
+                <form onSubmit={handleSubmit} className="space-y-4 [@media(max-height:720px)]:space-y-3">
                   <div>
                     <label
                       htmlFor="sticky-email"
@@ -411,7 +442,7 @@ export default function StickyLoginForm({ autoOpen = false }) {
                         placeholder="Enter your email or phone number"
                         required
                         disabled={loading}
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3.5 pl-12 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[var(--primary-color)] focus:bg-white focus:ring-4 focus:ring-orange-500/10 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-12 pr-4 text-sm [@media(max-height:620px)]:py-2.5 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[var(--primary-color)] focus:bg-white focus:ring-4 focus:ring-orange-500/10 disabled:cursor-not-allowed disabled:opacity-60"
                       />
                     </div>
                   </div>
@@ -425,8 +456,19 @@ export default function StickyLoginForm({ autoOpen = false }) {
                         Password
                       </label>
 
+                      {/* Close the popup (it lives on every page) so the Forgot Password page is visible;
+                          a typed email goes along to fill the form */}
                       <NextLink
-                        href="/forgotPassword"
+                        href={
+                          form.login.includes("@")
+                            ? `/forgotPassword?email=${encodeURIComponent(form.login.trim())}`
+                            : "/forgotPassword"
+                        }
+                        onClick={() => {
+                          if (loading) return;
+                          setError("");
+                          setOpen(false);
+                        }}
                         className="text-xs font-semibold text-[var(--primary-color)] transition hover:underline"
                       >
                         Forgot Password?
@@ -446,7 +488,7 @@ export default function StickyLoginForm({ autoOpen = false }) {
                         placeholder="Enter your password"
                         required
                         disabled={loading}
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3.5 pl-12 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[var(--primary-color)] focus:bg-white focus:ring-4 focus:ring-orange-500/10 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-12 pr-12 text-sm [@media(max-height:620px)]:py-2.5 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[var(--primary-color)] focus:bg-white focus:ring-4 focus:ring-orange-500/10 disabled:cursor-not-allowed disabled:opacity-60"
                       />
 
                       <button
@@ -486,7 +528,7 @@ export default function StickyLoginForm({ autoOpen = false }) {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary-color)] py-3.5 text-sm font-bold text-white shadow-lg shadow-orange-900/10 transition duration-300 hover:-translate-y-0.5 hover:bg-[var(--secondary-color)] hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-orange-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary-color)] py-3 text-sm font-bold text-white [@media(max-height:620px)]:py-2.5 shadow-lg shadow-orange-900/10 transition duration-300 hover:-translate-y-0.5 hover:bg-[var(--secondary-color)] hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-orange-500/20 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {loading ? (
                       <>
@@ -506,7 +548,7 @@ export default function StickyLoginForm({ autoOpen = false }) {
                   </button>
                 </form>
 
-                <div className="mt-7 text-center">
+                <div className="mt-5 text-center [@media(max-height:720px)]:mt-3">
                   <p className="text-sm text-slate-500">
                     Don't have an account?{" "}
                     <NextLink

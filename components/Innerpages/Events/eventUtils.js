@@ -151,3 +151,11 @@ export const mapUrl = (event) =>
     `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
         [event?.location, event?.address, event?.city].filter(Boolean).join(", ")
     )}`;
+
+// Dummy image: event has no image, or its file is missing on the server (404)
+export const EVENT_FALLBACK_IMAGE = "/assets/img/blog-img1.png";
+
+export const onEventImageError = (e) => {
+    const img = e.currentTarget;
+    if (!img.src.endsWith(EVENT_FALLBACK_IMAGE)) img.src = EVENT_FALLBACK_IMAGE;
+};

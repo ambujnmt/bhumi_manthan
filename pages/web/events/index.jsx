@@ -1,4 +1,4 @@
-import EventList from "@/components/Innerpages/Events/EventList";
+import EventList, { EVENTS_LIMIT } from "@/components/Innerpages/Events/EventList";
 import Header from "../../../components/Home/Menu/Header";
 import Footer from "../../../components/Home/Menu/Footer";
 import { getEvents } from "../../../utils/fetchApi";
@@ -19,7 +19,7 @@ export async function getStaticProps() {
     let events = null;
 
     try {
-        const res = await getEvents(50);
+        const res = await getEvents(EVENTS_LIMIT);
         events = res?.data?.events ?? [];
     } catch (error) {
         // API down at build time -> EventList loads events in browser

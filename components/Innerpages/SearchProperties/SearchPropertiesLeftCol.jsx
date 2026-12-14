@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { FiX } from "react-icons/fi";
+import { FiRotateCcw, FiX } from "react-icons/fi";
 import { getSearchCount } from "../../../utils/fetchApi";
 import useSearchFilters, {
     budgetLabel,
@@ -153,6 +153,10 @@ export default function SearchPropertiesLeftCol() {
     ];
 
     const activeCount = countActiveFilters(filters);
+    // Anything to reset: city / locality / text / any filter / non-default sort (tab stays)
+    const canReset = Boolean(
+        activeCount || filters.city || filters.localities.length || filters.q || (filters.sort && filters.sort !== "newest")
+    );
 
     return (
         <aside className="w-full shrink-0 lg:w-72">
@@ -164,15 +168,17 @@ export default function SearchPropertiesLeftCol() {
                             <span className="ml-2 rounded-full bg-[#E87722] px-2 py-0.5 text-xs text-white">{activeCount}</span>
                         )}
                     </h2>
-                    {(tags.length > 0 || filters.city) && (
-                        <button
-                            type="button"
-                            onClick={() => resetFilters({ type: filters.type })}
-                            className="text-sm font-medium text-orange-500 hover:text-orange-600"
-                        >
-                            Clear all
-                        </button>
-                    )}
+                    {/* Reset Filters: back to the tab with nothing selected */}
+                    <button
+                        type="button"
+                        onClick={() => resetFilters({ type: filters.type })}
+                        disabled={!canReset}
+                        title={canReset ? "Remove all filters" : "No filters applied"}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E87722] px-[10px] py-[6px] text-xs font-semibold text-[#E87722] transition hover:bg-[#E87722] hover:text-white disabled:cursor-not-allowed disabled:border-gray-200 disabled:text-gray-400 disabled:hover:bg-transparent"
+                    >
+                        <FiRotateCcw className="h-3.5 w-3.5" />
+                        Reset Filters
+                    </button>
                 </div>
 
                 {/* Applied filter tags */}

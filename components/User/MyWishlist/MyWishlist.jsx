@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "@heroui/react";
-import { FiHeart, FiMapPin } from "react-icons/fi";
+import { FiBookmark, FiMapPin } from "react-icons/fi";
 import WishlistButton from "../../Common/WishlistButton";
 import { useWishlist } from "../../../context/WishlistContext";
 import { getWishlist } from "../../../utils/fetchApi";
@@ -68,10 +68,10 @@ export default function MyWishlist() {
       ) : visible.length === 0 ? (
         <div className="flex flex-col items-center rounded-2xl border border-gray-100 bg-white px-[20px] py-[56px] text-center shadow-sm">
           <span className="mb-[16px] flex h-16 w-16 items-center justify-center rounded-full bg-[#FFECD3] text-[var(--primary-color)]" aria-hidden="true">
-            <FiHeart size={28} />
+            <FiBookmark size={28} />
           </span>
           <h2 className="mb-[8px] text-lg font-bold text-[var(--secondary-color)]">Your wishlist is empty</h2>
-          <p className="mb-[20px] text-sm text-[#62748E]">Tap the heart on any property to save it here.</p>
+          <p className="mb-[20px] text-sm text-[#62748E]">Tap the save icon on any property to save it here.</p>
           <Link
             href="/web/property/searchProperties"
             className="rounded-lg bg-[var(--primary-color)] px-[20px] py-[10px] text-sm font-semibold text-white transition-colors hover:bg-[var(--secondary-color)]"

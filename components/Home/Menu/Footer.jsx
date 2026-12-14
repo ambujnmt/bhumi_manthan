@@ -79,7 +79,7 @@ export default function Footer() {
           <div className="col-span-2 sm:col-span-1">
             <img
               src={footer.logo}
-              alt="Bhoomi Manthan"
+              alt="Bhumi Manthan"
               className="w-[80%] h-auto mb-4"
             />
             {footer.about_text && (

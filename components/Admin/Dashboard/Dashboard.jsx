@@ -23,7 +23,7 @@ import { BiBuildingHouse } from "react-icons/bi";
 import { MdOutlineApartment } from "react-icons/md";
 import { getDashboard } from "../../../utils/adminFetchApi"
 import { formatPropertyPrice, imageFallback } from "../../../utils/formatPrice";
-import { hasAdminAccess } from "../../../utils/adminPermissions";
+import { hasPermission } from "../../../utils/adminPermissions";
 import { useUser } from "../../../context/UserContext";
 import { subscribeChatUnread } from "../../../utils/firebaseChat";
 
@@ -148,7 +148,7 @@ export default function Dashboard() {
 
   // Chat button (header) with live unread count
   const { user } = useUser();
-  const canChat = hasAdminAccess(user);
+  const canChat = hasPermission(user, "chat.view");
   const [chatUnread, setChatUnread] = useState(0);
 
   useEffect(() => {
