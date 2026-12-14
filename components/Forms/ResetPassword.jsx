@@ -98,26 +98,22 @@ export default function ResetPassword() {
   };
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-50 px-4 py-10">
-      <div className="pointer-events-none absolute -left-28 -top-28 h-80 w-80 rounded-full bg-orange-200/40 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-32 -right-24 h-96 w-96 rounded-full bg-blue-200/40 blur-3xl" />
+    <main className="relative flex h-dvh items-center justify-center overflow-y-auto bg-slate-50 px-4 py-4">
 
-      <div className="relative grid w-full max-w-5xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-200/70 md:grid-cols-2">
+      <div className="relative grid max-h-full w-full max-w-5xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-200/70 md:grid-cols-2">
         {/* Left panel */}
-        <section className="relative hidden flex-col justify-between overflow-hidden bg-[#001737] p-10 text-white md:flex lg:p-12">
-          <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full border border-white/10" />
-          <div className="absolute -bottom-24 -left-20 h-72 w-72 rounded-full border border-white/10" />
+        <section className="relative hidden flex-col justify-between overflow-hidden bg-[#001737] p-8 text-white md:flex">
 
           <Link href="/" className="relative z-10 inline-flex w-fit">
             <img
               src="/assets/img/logo.png"
-              alt="Bhoomi Manthan"
-              className="h-12 max-w-48 object-contain brightness-0 invert"
+              alt="Bhumi Manthan"
+              className="h-10 max-w-40 object-contain brightness-0 invert"
             />
           </Link>
 
-          <div className="relative z-10 py-12">
-            <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20">
+          <div className="relative z-10 py-6">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20">
               <FiLock size={34} />
             </div>
 
@@ -125,12 +121,12 @@ export default function ResetPassword() {
               Account Security
             </p>
 
-            <h1 className="max-w-sm text-4xl font-bold leading-tight lg:text-5xl">
+            <h1 className="max-w-sm text-3xl font-bold leading-tight lg:text-4xl">
               Create your new password.
             </h1>
 
-            <p className="mt-5 max-w-sm text-base leading-7 text-slate-300">
-              Choose a strong password to help keep your Bhoomi Manthan
+            <p className="mt-4 max-w-sm text-sm leading-6 text-slate-300">
+              Choose a strong password to help keep your Bhumi Manthan
               account and property journey secure.
             </p>
           </div>
@@ -141,21 +137,21 @@ export default function ResetPassword() {
         </section>
 
         {/* Right panel */}
-        <section className="flex items-center justify-center p-6 sm:p-10 lg:p-14">
+        <section className="flex items-center justify-center p-6 sm:p-8 lg:p-10">
           <div className="w-full max-w-md">
             {/* Mobile logo */}
-            <div className="mb-9 flex justify-center md:hidden">
+            <div className="mb-5 flex justify-center md:hidden">
               <Link href="/">
                 <img
                   src="/assets/img/logo.png"
-                  alt="Bhoomi Manthan"
-                  className="h-12 max-w-48 object-contain"
+                  alt="Bhumi Manthan"
+                  className="h-10 max-w-40 object-contain"
                 />
               </Link>
             </div>
 
-            <div className="mb-8">
-              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-orange-50 text-[#E87722]">
+            <div className="mb-4">
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-[#E87722]">
                 <FiLock size={28} />
               </div>
 
@@ -163,17 +159,17 @@ export default function ResetPassword() {
                 Password Recovery
               </p>
 
-              <h2 className="text-3xl font-bold tracking-tight text-slate-900">
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900">
                 Reset password
               </h2>
 
-              <p className="mt-3 text-sm leading-6 text-slate-500">
+              <p className="mt-2 text-sm leading-6 text-slate-500">
                 Create a new password for your account. Enter it below and
                 confirm it to finish resetting your password.
               </p>
             </div>
 
-            <form onSubmit={handleResetPassword} className="space-y-5">
+            <form onSubmit={handleResetPassword} className="space-y-4">
               <TextField
                 fullWidth
                 required
@@ -312,7 +308,7 @@ export default function ResetPassword() {
               </p>
             </form>
 
-            <div className="mt-8 border-t border-slate-100 pt-6 text-center">
+            <div className="mt-5 border-t border-slate-100 pt-4 text-center">
               <Link
                 href="/?login=1"
                 className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 transition hover:text-[#E87722]"

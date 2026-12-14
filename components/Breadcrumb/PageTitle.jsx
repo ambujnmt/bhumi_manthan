@@ -27,13 +27,15 @@ const PageTitle = ({ breadCrumbItems = [], title }) => {
                     {item.label}
                   </Breadcrumb.Item>
                 ) : (
-                  <Breadcrumb.Item key={index}>
-                    <NextLink
-                      href={item.path}
-                      className="text-[rgb(232,119,34)] hover:underline"
-                    >
-                      {item.label}
-                    </NextLink>
+                  // One link only: Breadcrumb.Item renders NextLink itself (an <a> inside
+                  // another <a> was invalid HTML and logged a React warning on every page)
+                  <Breadcrumb.Item
+                    key={index}
+                    linkAs={NextLink}
+                    href={item.path}
+                    linkProps={{ className: "text-[rgb(232,119,34)] hover:underline" }}
+                  >
+                    {item.label}
                   </Breadcrumb.Item>
                 )
               )}

@@ -29,7 +29,7 @@ export default function PageBannerImage({ type, initialBanner, alt }) {
         <img
             src={banner.image}
             alt={banner.title || alt}
-            fetchPriority="high"
+            fetchpriority="high"
             className="absolute inset-0 h-full w-full object-cover"
         />
     );

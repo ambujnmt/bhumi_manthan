@@ -13,6 +13,9 @@ import { FiPlus } from "react-icons/fi";
 import Tmodal from "../../Tmodal/Tmodal";
 import ImageSizeNote, { PROPERTY_IMAGE_SIZES } from "../PropertyManagement/ImageSizeNote";
 
+// Banner image upload limit (same as backend BannerController::MAX_IMAGE_KB)
+const MAX_BANNER_IMAGE_KB = 500;
+
 // Banner type = website page where it shows
 const BANNER_TYPES = [
     { value: "home", label: "Home Page", badge: "bg-blue-50 text-blue-700" },
@@ -123,6 +126,17 @@ export default function Listing() {
 
     const handleImageChange = (event) => {
         const file = event.target.files?.[0] || null;
+
+        // Max 500 KB (server checks the same): clear the field, keep the old image
+        if (file && file.size > MAX_BANNER_IMAGE_KB * 1024) {
+            event.target.value = "";
+            setImageFile(null);
+            setImagePreview(editingBanner?.image || "");
+            setFormError(`Banner image is ${Math.round(file.size / 1024)} KB. Maximum allowed is ${MAX_BANNER_IMAGE_KB} KB, please compress it and choose again.`);
+            return;
+        }
+
+        setFormError("");
         setImageFile(file);
         setImagePreview(file ? URL.createObjectURL(file) : editingBanner?.image || "");
     };
@@ -447,7 +461,7 @@ export default function Listing() {
                         />
 
                         <p className="mt-1 text-xs text-[#62748E]">
-                            JPG or WEBP recommended, max 5 MB, under 400 KB for fast loading.
+                            JPG, PNG or WEBP, max {MAX_BANNER_IMAGE_KB} KB.
                         </p>
 
                         {/* Recommended width x height for the chosen page + chosen image size */}

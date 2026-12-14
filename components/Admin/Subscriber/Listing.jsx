@@ -9,7 +9,7 @@ import Pagination from "../../Pagination/Pagination";
 import Tmodal from "../../Tmodal/Tmodal";
 import { actionButtonClass } from "../actionButtonClass";
 import { useAdminPermission } from "../../../utils/adminPermissions";
-import { deleteInboxItem, getAdminInbox } from "../../../utils/adminFetchApi";
+import { deleteInboxItem, downloadSubscribers, getAdminInbox } from "../../../utils/adminFetchApi";
 import { showToast } from "../../../store/toast";
 
 const formatDate = (value) =>
@@ -29,22 +29,6 @@ const sizePerPageList = [
     { text: "50", value: 50 },
 ];
 
-// Download visible list as CSV (opens in Excel)
-const downloadCsv = (rows) => {
-    const lines = [
-        ["Email", "Subscribed On"],
-        ...rows.map((row) => [row.email, formatDate(row.created_at)]),
-    ].map((cells) => cells.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","));
-
-    const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = `subscribers-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-};
-
 /**
  * Admin -> Newsletter Subscribers (website footer "Subscribe" form)
  */
@@ -54,6 +38,21 @@ export default function Listing() {
     const [subscribers, setSubscribers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState("");
+    // "csv" | "xlsx" while a download is being prepared
+    const [downloading, setDownloading] = useState("");
+
+    // Same search as the list; file is made on the server (CSV or real Excel .xlsx)
+    const handleDownload = async (format) => {
+        setDownloading(format);
+        try {
+            const fileName = await downloadSubscribers({ format, q: search.trim() });
+            showToast(`${fileName} downloaded.`);
+        } catch (error) {
+            showToast(error.message || "Download failed. Please try again.", "error");
+        } finally {
+            setDownloading("");
+        }
+    };
 
     const [pageIndex, setPageIndex] = useState(0);
     const [pageSize, setPageSize] = useState(10);
@@ -165,8 +164,8 @@ export default function Listing() {
 
             {/* Search + export */}
             <div className="mt-6 mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <input
-                    type="text"
+                <input autoComplete="off" name="search_query"
+                    type="search"
                     placeholder="Search by email..."
                     value={search}
                     onChange={(e) => {
@@ -176,15 +175,26 @@ export default function Listing() {
                     className="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm outline-none focus:border-[#E87722] sm:w-72"
                 />
 
-                <button
-                    type="button"
-                    onClick={() => downloadCsv(filtered)}
-                    disabled={!filtered.length}
-                    className="flex h-10 items-center justify-center gap-2 rounded-lg border border-[#E87722] px-4 text-sm font-semibold text-[#E87722] transition hover:bg-orange-50 disabled:opacity-50"
-                >
-                    <FiDownload size={15} />
-                    Export CSV
-                </button>
+                <div className="flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        onClick={() => handleDownload("csv")}
+                        disabled={!filtered.length || !!downloading}
+                        className="flex h-10 items-center justify-center gap-2 rounded-lg border border-[#E87722] px-[16px] text-sm font-semibold text-[#E87722] transition hover:bg-orange-50 disabled:opacity-50"
+                    >
+                        {downloading === "csv" ? <Spinner size="sm" color="warning" /> : <FiDownload size={15} />}
+                        {downloading === "csv" ? "Preparing..." : "Download CSV"}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleDownload("xlsx")}
+                        disabled={!filtered.length || !!downloading}
+                        className="flex h-10 items-center justify-center gap-2 rounded-lg bg-[#E87722] px-[16px] text-sm font-semibold text-white transition hover:bg-[#d4691b] disabled:opacity-50"
+                    >
+                        {downloading === "xlsx" ? <Spinner size="sm" color="white" /> : <FiDownload size={15} />}
+                        {downloading === "xlsx" ? "Preparing..." : "Download Excel"}
+                    </button>
+                </div>
             </div>
 
             <div className="w-full overflow-auto rounded-xl bg-white shadow">

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { Link } from "@heroui/react";
 import {
@@ -81,6 +81,36 @@ export default function ProjectDetail() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [activeImage, setActiveImage] = useState("");
+
+    // Desktop: main image is as tall as the Enquire Now form next to it (follows the form when it grows,
+    // e.g. OTP box / messages)
+    const formRef = useRef(null);
+    const thumbsRef = useRef(null);
+    const [formHeight, setFormHeight] = useState(0);
+    const [thumbsHeight, setThumbsHeight] = useState(0);
+
+    useEffect(() => {
+        const node = formRef.current;
+        if (!node || typeof ResizeObserver === "undefined") return undefined;
+
+        const observer = new ResizeObserver(([entry]) => setFormHeight(Math.round(entry.contentRect.height)));
+        observer.observe(node);
+
+        return () => observer.disconnect();
+    }, [project, loading]);
+
+    useEffect(() => {
+        const node = thumbsRef.current;
+        if (!node || typeof ResizeObserver === "undefined") {
+            setThumbsHeight(0);
+            return undefined;
+        }
+
+        const observer = new ResizeObserver(() => setThumbsHeight(Math.round(node.getBoundingClientRect().height)));
+        observer.observe(node);
+
+        return () => observer.disconnect();
+    }, [project, loading]);
 
     useEffect(() => {
         if (!router.isReady || !id) return;
@@ -249,12 +279,15 @@ export default function ProjectDetail() {
             </div>
 
             {/* Project Hero (images + price card). Ads (Admin -> Ads, "Project Detail") sit left / right of it */}
-            <SideAds page="project_detail" sticky={false} railClass="lg:mt-5">
+            <SideAds page="project_detail" sticky={false} railClass="lg:mt-0">
             <section className="container">
-                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[1fr_340px]">
-                    {/* Images */}
-                    <div className="min-w-0">
-                        <div className="relative h-[260px] sm:h-[400px] lg:h-[480px] overflow-hidden rounded-2xl bg-gray-200">
+                <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-[1fr_300px] lg:grid-cols-[1fr_340px]">
+                    {/* Images: left column (tablet / desktop) */}
+                    <div className="min-w-0 md:col-start-1 md:row-start-1">
+                        <div
+                            className="relative h-[260px] sm:h-[400px] md:h-[var(--form-h,480px)] overflow-hidden rounded-2xl bg-gray-200"
+                            style={formHeight ? { "--form-h": `${Math.max(320, formHeight - thumbsHeight)}px` } : undefined}
+                        >
                             <img
                                 src={activeImage || FALLBACK_IMAGE}
                                 alt={project.name}
@@ -305,7 +338,7 @@ export default function ProjectDetail() {
 
                         {/* Gallery thumbnails */}
                         {images.length > 1 && (
-                            <div className="flex gap-2 overflow-x-auto py-3 sm:gap-3 sm:py-4">
+                            <div ref={thumbsRef} className="flex gap-2 overflow-x-auto py-3 sm:gap-3 sm:py-4 md:pb-0">
                                 {images.map((image, index) => (
                                     <button
                                         type="button"
@@ -332,45 +365,47 @@ export default function ProjectDetail() {
                             </div>
                         )}
 
-                        {/* Starting price + key details (below the images) */}
-                        <aside className={`${images.length > 1 ? "mt-1" : "mt-4"} rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5`}>
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-center">
-                                <div className="sm:col-span-2 lg:col-span-1 lg:border-r lg:border-gray-100 lg:pr-4">
-                                    <p className="mb-0 text-sm text-gray-500">Starting Price</p>
-                                    <h2 className="mb-0 mt-1 text-xl font-bold text-[var(--primary-color)] sm:text-2xl">
-                                        {formatPrice(project)}
-                                    </h2>
-                                </div>
-
-                                {[
-                                    { icon: FiHome, color: "bg-orange-50 text-orange-600", label: "Configuration", value: project.configuration },
-                                    { icon: FiMapPin, color: "bg-blue-50 text-blue-600", label: "Location", value: [project.location, project.city].filter(Boolean).join(", ") },
-                                    { icon: FiCalendar, color: "bg-green-50 text-green-600", label: "Project Status", value: project.launch_status },
-                                ].map(({ icon: Icon, color, label, value }) => (
-                                    <div key={label} className="flex min-w-0 items-start gap-3">
-                                        <div className={`shrink-0 rounded-lg p-3 ${color}`}>
-                                            <Icon size={20} />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <p className="mb-0 text-xs text-gray-500">{label}</p>
-                                            <p className="mb-0 mt-1 break-words text-sm font-semibold text-gray-900">
-                                                {value || "Contact for details"}
-                                            </p>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-
-                            <p className="mb-0 mt-4 text-center text-xs text-gray-400 lg:text-left">
-                                Prices and availability are subject to confirmation.
-                            </p>
-                        </aside>
                     </div>
 
                     {/* Enquire Now (same form as property detail) -> Admin -> Property Enquiries (with project name) */}
-                    <div className="h-fit lg:sticky lg:top-28">
-                        <PropertySideForm projectSlug={project.slug || project.id} />
+                    <div ref={formRef} className="order-last h-fit md:order-none md:col-start-2 md:row-start-1">
+                        <PropertySideForm projectSlug={project.slug || project.id} roomy />
                     </div>
+
+                    {/* Starting price + key details: full width (12 columns), under the images and the Enquire Now form */}
+                    <aside className={`${images.length > 1 ? "-mt-3 sm:-mt-5" : ""} rounded-2xl md:col-span-2 md:row-start-2 md:mt-0 md:self-start border border-gray-200 bg-white p-4 shadow-sm sm:p-5`}>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-center">
+                            <div className="sm:col-span-2 lg:col-span-1 lg:border-r lg:border-gray-100 lg:pr-4">
+                                <p className="mb-0 text-sm text-gray-500">Starting Price</p>
+                                <h2 className="mb-0 mt-1 text-xl font-bold text-[var(--primary-color)] sm:text-2xl">
+                                    {formatPrice(project)}
+                                </h2>
+                            </div>
+
+                            {[
+                                { icon: FiHome, color: "bg-orange-50 text-orange-600", label: "Configuration", value: project.configuration },
+                                { icon: FiMapPin, color: "bg-blue-50 text-blue-600", label: "Location", value: [project.location, project.city].filter(Boolean).join(", ") },
+                                { icon: FiCalendar, color: "bg-green-50 text-green-600", label: "Project Status", value: project.launch_status },
+                            ].map(({ icon: Icon, color, label, value }) => (
+                                <div key={label} className="flex min-w-0 items-start gap-3">
+                                    <div className={`shrink-0 rounded-lg p-3 ${color}`}>
+                                        <Icon size={20} />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="mb-0 text-xs text-gray-500">{label}</p>
+                                        <p className="mb-0 mt-1 break-words text-sm font-semibold text-gray-900">
+                                            {value || "Contact for details"}
+                                        </p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <p className="mb-0 mt-4 text-center text-xs text-gray-400 lg:text-left">
+                            Prices and availability are subject to confirmation.
+                        </p>
+                    </aside>
+
                 </div>
             </section>
             </SideAds>

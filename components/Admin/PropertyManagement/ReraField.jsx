@@ -117,9 +117,12 @@ export default function ReraField({ value, onChange, state, inputClass, labelCla
                 )}
             </div>
 
-            <p id="rera_number_help" className={`mb-0 mt-1 text-xs ${error ? "text-red-600" : "text-[#62748E]"}`}>
-                {error || `As on the RERA certificate, e.g. ${reraExample(state)}`}
-            </p>
+            {/* Only the error shows under the box (example hint removed) */}
+            {error && (
+                <p id="rera_number_help" className="mb-0 mt-1 text-xs text-red-600">
+                    {error}
+                </p>
+            )}
         </div>
     );
 }

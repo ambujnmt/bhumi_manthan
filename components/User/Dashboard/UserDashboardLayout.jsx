@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import NextLink from "next/link";
 import { useRouter } from "next/router";
-import { FiCalendar, FiChevronRight, FiClock, FiGrid, FiHeart, FiLogOut, FiMenu, FiMessageCircle, FiSend, FiUser, FiUsers, FiX } from "react-icons/fi";
+import { FiCalendar, FiChevronRight, FiClock, FiGrid, FiBookmark, FiLogOut, FiMenu, FiMessageCircle, FiSend, FiUser, FiUsers, FiX } from "react-icons/fi";
 import Header from "../../Home/Menu/Header";
 import PrivateRoute from "../../PrivateRoute/PrivateRoute";
 import { useUser } from "../../../context/UserContext";
@@ -60,7 +60,7 @@ function DashboardShell({ children }) {
     { label: "Dashboard", href: "/user/dashboard", icon: FiGrid, active: router.pathname === "/user/dashboard" },
     { label: "My Profile", href: `/web/profile/${user.id}`, icon: FiUser, active: router.pathname === "/web/profile/[id]" && !isChat },
     { label: "Messages", href: `/web/profile/${user.id}?tab=chat`, icon: FiMessageCircle, active: router.pathname === "/web/profile/[id]" && isChat, count: unread },
-    { label: "My Wishlist", href: `/user/myWishlist/myWishlist/${user.id}`, icon: FiHeart, active: router.pathname.startsWith("/user/myWishlist"), count: ids.length },
+    { label: "My Wishlist", href: `/user/myWishlist/myWishlist/${user.id}`, icon: FiBookmark, active: router.pathname.startsWith("/user/myWishlist"), count: ids.length },
     { label: "My Enquiries", href: "/user/myEnquiries", icon: FiSend, active: router.pathname === "/user/myEnquiries", count: enquiryCount },
     { label: "Recent View", href: "/user/recentView", icon: FiClock, active: router.pathname === "/user/recentView" },
     { label: "My Appointments", href: "/user/appointments", icon: FiCalendar, active: router.pathname === "/user/appointments" },
@@ -70,7 +70,7 @@ function DashboardShell({ children }) {
   const handleLogout = () => {
     setLogoutOpen(false);
     logout();
-    router.replace("/?login=1");
+    router.replace("/");
   };
 
   return (

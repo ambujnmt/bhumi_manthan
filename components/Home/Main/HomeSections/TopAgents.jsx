@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FiChevronLeft, FiChevronRight, FiHome, FiMapPin, FiNavigation } from "react-icons/fi";
 import { MdVerified } from "react-icons/md";
+import { FaCrown } from "react-icons/fa";
 import useUserLocation from "../../../../utils/useUserLocation";
 import { getNearbyAgents } from "../../../../utils/fetchApi";
 import { formatDistance } from "../../../../utils/formatPrice";
@@ -80,6 +81,8 @@ const css = `
 @keyframes ta-pulse  { 0% { box-shadow: 0 0 0 0 rgba(59,130,246,.55); } 100% { box-shadow: 0 0 0 9px rgba(59,130,246,0); } }
 
 .ta-section { background: linear-gradient(135deg, #151B33 0%, #1E2747 55%, #2A1F3D 100%); }
+.ta-section.ta-section--grey { background: #F3F4F6; }
+.ta-section--grey .ta-card { border-color: #E5E7EB; box-shadow: 0 6px 18px rgba(15,23,42,.06); }
 
 .ta-blob { position: absolute; border-radius: 9999px; filter: blur(70px); pointer-events: none; }
 .ta-blob--1 { width: 340px; height: 340px; top: -90px; left: -60px; background: rgba(255,122,0,.35); animation: ta-float1 14s ease-in-out infinite; }
@@ -168,7 +171,7 @@ const css = `
 }
 `;
 
-export default function TopAgents({ properties = [], propertiesNearby = false, near = null, nearLabel = "", className = "mt-[60px]" }) {
+export default function TopAgents({ properties = [], propertiesNearby = false, near = null, nearLabel = "", className = "mt-[60px]", grey = false }) {
     const visitor = useUserLocation();
 
     // Fixed place (property) -> no IP detection wait. Key keeps the effect from re-running on new objects.
@@ -196,7 +199,8 @@ export default function TopAgents({ properties = [], propertiesNearby = false, n
         let active = true;
 
         // Location -> nearby first (API itself falls back to all with nearby=false); no location -> all
-        getNearbyAgents(location, MAX_ON_HOME).then((res) => {
+        // "home": admin's paid featured sellers / brokers first (or only), see Admin -> Featured Sellers & Brokers
+        getNearbyAgents(location, MAX_ON_HOME, "home").then((res) => {
             if (!active) return;
 
             setApiAgents(Array.isArray(res?.data?.agents) ? res.data.agents : []);
@@ -306,22 +310,24 @@ export default function TopAgents({ properties = [], propertiesNearby = false, n
     if (!loading && agents.length === 0) return null;
 
     const arrowClass =
-        "ta-arrow absolute top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white hover:bg-[var(--primary-color)] sm:flex";
+        `ta-arrow absolute top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border ${
+            grey ? "border-gray-300 bg-white text-gray-700 hover:text-white" : "border-white/25 bg-white/10 text-white"
+        } hover:bg-[var(--primary-color)] sm:flex`;
 
     return (
-        <section ref={sectionRef} className={`ta-section relative w-full overflow-hidden py-16 px-4 sm:px-8 ${className}`}>
+        <section ref={sectionRef} className={`ta-section ${grey ? "ta-section--grey" : ""} relative w-full overflow-hidden py-16 px-4 sm:px-8 ${className}`}>
             <style dangerouslySetInnerHTML={{ __html: css }} />
 
             {/* slow floating glows behind the slider */}
-            <div className="ta-blob ta-blob--1" aria-hidden="true" />
-            <div className="ta-blob ta-blob--2" aria-hidden="true" />
+            {!grey && <div className="ta-blob ta-blob--1" aria-hidden="true" />}
+            {!grey && <div className="ta-blob ta-blob--2" aria-hidden="true" />}
 
             <div className="container relative">
                 <div className="mb-10 text-center">
-                    <h2 className="ta-title text-[28px] font-bold text-white sm:text-[32px]">
+                    <h2 className={`ta-title text-[28px] font-bold sm:text-[32px] ${grey ? "text-gray-900" : "text-white"}`}>
                         {nearby ? `Top Rated Sellers & Brokers Near ${nearLabel || "You"}` : "Top Rated Sellers & Brokers"}
                     </h2>
-                    <p className="ta-sub mb-0 text-[16px] text-slate-300">
+                    <p className={`ta-sub mb-0 text-[16px] ${grey ? "text-gray-500" : "text-slate-300"}`}>
                         {nearby && location?.city
                             ? `Verified property experts around ${location.city}, rated by buyers on bhumimanthan.com`
                             : "Verified property experts rated by buyers on bhumimanthan.com"}
@@ -359,7 +365,7 @@ export default function TopAgents({ properties = [], propertiesNearby = false, n
                             {loading
                                 ? Array.from({ length: perView }).map((_, idx) => (
                                     <div key={idx} className="shrink-0 px-2" style={{ width: `${100 / perView}%` }}>
-                                        <div className="h-[230px] animate-pulse rounded-2xl border border-white/10 bg-white/10" />
+                                        <div className={`h-[230px] animate-pulse rounded-2xl border ${grey ? "border-gray-200 bg-gray-200" : "border-white/10 bg-white/10"}`} />
                                     </div>
                                 ))
                                 : agents.map((agent, idx) => {
@@ -378,6 +384,12 @@ export default function TopAgents({ properties = [], propertiesNearby = false, n
                                                     onClick={() => setSelected(agent)}
                                                     className="ta-card group flex h-full w-full flex-col rounded-2xl bg-white p-4 text-left focus:outline-none"
                                                 >
+                                                    {/* Paid featured slot (Admin -> Featured Sellers & Brokers) */}
+                                                    {agent.featured && (
+                                                        <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#F59E0B] to-[#F97316] px-2 py-[2px] text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
+                                                            <FaCrown size={9} aria-hidden="true" /> Featured
+                                                        </span>
+                                                    )}
 
                                                     <div className="flex items-center gap-3">
                                                         <div className="ta-ring">
@@ -385,8 +397,9 @@ export default function TopAgents({ properties = [], propertiesNearby = false, n
                                                                 <AgentAvatar agent={agent} />
                                                             </span>
                                                         </div>
-                                                        <div className="min-w-0">
-                                                            <p className="mb-0 flex items-center gap-1 text-[15px] font-bold text-[var(--text-color1)]">
+                                                        <div className="min-w-0 flex-1">
+                                                            {/* Room for the Featured badge on the name line only */}
+                                                            <p className={`mb-0 flex items-center gap-1 text-[15px] font-bold text-[var(--text-color1)] ${agent.featured ? "pr-16" : ""}`}>
                                                                 <span className="truncate">{agent.name}</span>
                                                                 {agent.verified && (
                                                                     <span className="ta-verified inline-flex shrink-0">
@@ -394,7 +407,8 @@ export default function TopAgents({ properties = [], propertiesNearby = false, n
                                                                     </span>
                                                                 )}
                                                             </p>
-                                                            <span className="mt-1 inline-block rounded-full bg-[#FFECD3] px-2 py-[2px] text-[11px] font-semibold text-[var(--primary-color)]">
+                                                            {/* Broker · 5 Years: always one line */}
+                                                            <span className="mt-1 inline-block max-w-full truncate whitespace-nowrap rounded-full bg-[#FFECD3] px-2 py-[2px] align-top text-[11px] font-semibold text-[var(--primary-color)]">
                                                                 {agent.type}
                                                                 {agent.experience ? ` · ${agent.experience}` : ""}
                                                             </span>
@@ -457,13 +471,13 @@ export default function TopAgents({ properties = [], propertiesNearby = false, n
                                     aria-current={idx === index}
                                     onClick={() => goTo(idx)}
                                     className={`h-2 rounded-full transition-all duration-500 ${
-                                        idx === index ? "w-8 bg-[var(--primary-color)]" : "w-2 bg-white/30 hover:bg-white/60"
+                                        idx === index ? "w-8 bg-[var(--primary-color)]" : grey ? "w-2 bg-gray-300 hover:bg-gray-400" : "w-2 bg-white/30 hover:bg-white/60"
                                     }`}
                                 />
                             ))}
                         </div>
 
-                        <div className="h-[3px] w-40 overflow-hidden rounded-full bg-white/15" aria-hidden="true">
+                        <div className={`h-[3px] w-40 overflow-hidden rounded-full ${grey ? "bg-gray-200" : "bg-white/15"}`} aria-hidden="true">
                             <div
                                 key={`${index}-${autoPlaying}`}
                                 className="ta-progress h-full rounded-full bg-[var(--primary-color)]"

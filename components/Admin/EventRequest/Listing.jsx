@@ -79,6 +79,8 @@ const eventTime = (event) =>
 export default function Listing() {
     const can = useAdminPermission();
     const canReview = can("event_requests.edit");
+    // "Edit" = admin opens the event edit page (owner stays the same), back here after save
+    const canEditEvent = can("events.edit");
 
     const [status, setStatus] = useState("pending");
     const [events, setEvents] = useState([]);
@@ -277,8 +279,8 @@ export default function Listing() {
                     size={16}
                     className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
                 />
-                <input
-                    type="text"
+                <input autoComplete="off" name="search_query"
+                    type="search"
                     placeholder="Search by title, organizer, city, seller..."
                     value={search}
                     onChange={(e) => {
@@ -389,14 +391,23 @@ export default function Listing() {
                                                 >
                                                     <FiCheck size={14} /> Approve
                                                 </button>
-                                                <button
-                                                    type="button"
-                                                    disabled={event.approval_status === "changes_requested"}
-                                                    onClick={() => openAction("changes", event)}
-                                                    className="flex h-8 items-center justify-center gap-1 rounded-lg border border-blue-600 text-xs font-semibold text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
-                                                >
-                                                    <FiEdit3 size={13} /> Changes
-                                                </button>
+                                                {canEditEvent ? (
+                                                    <NextLink
+                                                        href={`/admin/event/update/${event.id}?from=request`}
+                                                        className="flex h-8 items-center justify-center gap-1 rounded-lg border border-blue-600 text-xs font-semibold text-blue-700 no-underline transition hover:bg-blue-50"
+                                                    >
+                                                        <FiEdit3 size={13} /> Edit
+                                                    </NextLink>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        disabled={event.approval_status === "changes_requested"}
+                                                        onClick={() => openAction("changes", event)}
+                                                        className="flex h-8 items-center justify-center gap-1 rounded-lg border border-blue-600 text-xs font-semibold text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                                    >
+                                                        <FiEdit3 size={13} /> Edit
+                                                    </button>
+                                                )}
                                                 <button
                                                     type="button"
                                                     disabled={event.approval_status === "rejected"}
@@ -406,6 +417,16 @@ export default function Listing() {
                                                     <FiX size={14} /> Reject
                                                 </button>
                                             </div>
+                                        )}
+
+                                        {canReview && canEditEvent && event.approval_status !== "changes_requested" && (
+                                            <button
+                                                type="button"
+                                                onClick={() => openAction("changes", event)}
+                                                className="mb-2 w-full text-center text-[11px] font-semibold text-blue-700 hover:underline"
+                                            >
+                                                Ask owner to make changes
+                                            </button>
                                         )}
 
                                         {/* Admin event detail page (images, brochure, all fields) */}
@@ -501,6 +522,7 @@ export default function Listing() {
                 {noteError && <p className="mb-0 mt-1 text-xs text-red-600">{noteError}</p>}
                 <p className="mb-0 mt-1 text-xs text-[#62748E]">The seller / broker gets this in a notification and by email.</p>
             </Tmodal>
+
         </div>
     );
 }

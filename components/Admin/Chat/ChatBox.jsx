@@ -558,7 +558,7 @@ export default function ChatBox({ embedded = false, fill = false, isCustomer = f
                         </div>
                         <div className="relative">
                             <IoSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-                            <input
+                            <input autoComplete="off" name="search_query" type="search"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 placeholder="Search name, property, message..."

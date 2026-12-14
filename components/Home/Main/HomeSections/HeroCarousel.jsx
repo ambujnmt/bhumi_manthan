@@ -15,7 +15,7 @@ const BANNER_RATIO = "1922 / 818";
 
 // Used when admin has no active banner / API fails
 const fallbackBanners = [
-    { id: "default", image: "/assets/img/banner-img.jpg", title: "Bhoomi Manthan" },
+    { id: "default", image: "/assets/img/banner-img.jpg", title: "Bhumi Manthan" },
 ];
 
 const BannerImage = ({ banner, first }) => (
@@ -25,7 +25,7 @@ const BannerImage = ({ banner, first }) => (
         className="w-full h-full object-cover"
         // First banner is the most important image on the page
         loading={first ? "eager" : "lazy"}
-        fetchPriority={first ? "high" : "low"}
+        fetchpriority={first ? "high" : "low"}
         decoding="async"
     />
 );

@@ -301,8 +301,8 @@ export default function Listing() {
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
             />
 
-            <input
-              type="text"
+            <input autoComplete="off" name="search_query"
+              type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search category or type..."

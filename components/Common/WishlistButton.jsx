@@ -1,7 +1,7 @@
-import { FiHeart } from "react-icons/fi";
+import { FiBookmark } from "react-icons/fi";
 import { useWishlist } from "../../context/WishlistContext";
 
-// Heart for a property. Most cards are links, so a click here must not open the property.
+// Save (bookmark) for a property. Most cards are links, so a click here must not open the property.
 export default function WishlistButton({ propertyId, className = "" }) {
   const { ids, toggleWishlist } = useWishlist();
   const saved = ids.includes(propertyId);
@@ -18,10 +18,10 @@ export default function WishlistButton({ propertyId, className = "" }) {
         toggleWishlist(propertyId);
       }}
       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/90 shadow-sm transition-colors ${
-        saved ? "text-red-500" : "text-gray-600 hover:text-red-500"
+        saved ? "text-[var(--primary-color)]" : "text-gray-600 hover:text-[var(--primary-color)]"
       } ${className}`}
     >
-      <FiHeart className={`h-4 w-4 ${saved ? "fill-current" : ""}`} aria-hidden="true" />
+      <FiBookmark className={`h-4 w-4 ${saved ? "fill-current" : ""}`} aria-hidden="true" />
     </button>
   );
 }

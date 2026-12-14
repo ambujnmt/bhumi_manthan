@@ -14,8 +14,8 @@ import CategoryFields from "./CategoryFields";
 import PropertyVideoField, { appendVideo, emptyVideo, videoFromProperty } from "./PropertyVideoField";
 import PropertySeoFields from "./PropertySeoFields";
 import ReraField, { formatRera, validateRera } from "./ReraField";
-import CardBadgeField from "./CardBadgeField";
 import ImageSizeNote, { PROPERTY_IMAGE_SIZES } from "./ImageSizeNote";
+import FilePreview from "./FilePreview";
 import {
     TYPE_FIELD_DEFAULTS,
     applyFieldRules,
@@ -92,6 +92,15 @@ const initialPreviews = {
 
 // Each "Add More" slot -> sent as gallery_images[]
 const newImageSlot = () => ({ id: Date.now() + Math.random(), file: null });
+
+// More Images: at least 4 (saved + new). Same rule in backend (ManagesProperties::MIN_GALLERY_IMAGES)
+const MIN_GALLERY_IMAGES = 4;
+
+// Empty slots so saved + slots = at least 4 boxes
+const fillSlots = (slots, savedCount) => {
+    const missing = MIN_GALLERY_IMAGES - savedCount - slots.length;
+    return missing > 0 ? [...slots, ...Array.from({ length: missing }, newImageSlot)] : slots;
+};
 
 // Same sections as Create page (+ fields that only exist on saved properties)
 const fieldSections = [
@@ -186,8 +195,15 @@ const inputClass =
 
 const labelClass = "block text-sm font-medium text-[#283A86]";
 
+// One card for the whole form (same as the Create page); sections are just spaced blocks
+const sectionCardClass = "mb-8";
+
 const sectionTitleClass =
-    "mb-5 border-b border-gray-100 pb-3 text-base font-bold text-[#001737]";
+    "mb-4 border-b border-gray-100 pb-3 text-base font-bold text-[#001737]";
+
+// 4 fields a line on big screens (fewer half-empty rows)
+const fieldGridClass = "grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+const fullSpanClass = "sm:col-span-2 lg:col-span-3 xl:col-span-4";
 
 // Keep a saved value selectable even if it is not in the default options
 const withCurrentOption = (options, value) =>
@@ -212,10 +228,11 @@ const breadCrumbItems = [
    IMAGE FIELD (current image + file input, Create page style)
 ========================================================= */
 
-const ImageField = ({ label, name, preview, selectedFile, onChange, onRemove, size }) => (
-    <div>
+const ImageField = ({ label, name, preview, selectedFile, onChange, onRemove, size, required = false }) => (
+    <div id={`${name}_field`}>
         <label htmlFor={name} className={labelClass}>
             {label}
+            {required && <span className="text-red-500"> *</span>}
         </label>
 
         {preview && (
@@ -262,6 +279,10 @@ const ImageField = ({ label, name, preview, selectedFile, onChange, onRemove, si
 
 export default function Update() {
     const router = useRouter();
+
+    // Opened from Properties Request ("Edit" button) -> back / after save return there
+    const fromRequest = router.query.from === "request";
+    const backPath = fromRequest ? "/admin/propertyRequest/requestList" : "/admin/propertyManagement/propertyList";
 
     const [property, setProperty] = useState(null);
     const [form, setForm] = useState(initialForm);
@@ -342,8 +363,9 @@ export default function Update() {
         );
 
         setImages({ ...initialImages });
-        setExistingGallery(Array.isArray(data.gallery_images) ? data.gallery_images : []);
-        setExtraImages([]);
+        const saved = Array.isArray(data.gallery_images) ? data.gallery_images : [];
+        setExistingGallery(saved);
+        setExtraImages(fillSlots([], saved.length));
         setRemovedImages([]);
         setVideo(videoFromProperty(data));
         setGeoStatus("");
@@ -447,8 +469,9 @@ export default function Update() {
         setExtraImages((previous) => [...previous, newImageSlot()]);
     };
 
+    // Box removed below 4 -> an empty box comes back (min 4 boxes)
     const removeImageSlot = (id) => {
-        setExtraImages((previous) => previous.filter((slot) => slot.id !== id));
+        setExtraImages((previous) => fillSlots(previous.filter((slot) => slot.id !== id), existingGallery.length));
     };
 
     const handleExtraImageChange = (id, file) => {
@@ -457,9 +480,21 @@ export default function Update() {
         );
     };
 
-    const removeExistingImage = (url) => {
-        setExistingGallery((previous) => previous.filter((image) => image !== url));
+    // Preview X: remove the chosen picture, keep the box
+    const clearImageSlot = (id) => {
+        setExtraImages((previous) =>
+            previous.map((slot) => (slot.id === id ? { ...slot, file: null, inputKey: (slot.inputKey || 0) + 1 } : slot))
+        );
     };
+
+    const removeExistingImage = (url) => {
+        const left = existingGallery.filter((image) => image !== url);
+        setExistingGallery(left);
+        setExtraImages((previous) => fillSlots(previous, left.length));
+    };
+
+    // Saved + newly chosen More Images
+    const galleryCount = existingGallery.length + extraImages.filter((slot) => slot.file).length;
 
     /* =======================================================
        HANDLE CHANGE
@@ -530,6 +565,20 @@ export default function Update() {
             return;
         }
 
+        // Main image required (saved one or a new file)
+        if (!images.main_image && !imagePreviews.main_image) {
+            showToast("Main Property Image is required.", "error");
+            document.getElementById("main_image_field")?.scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+        }
+
+        // At least 4 More Images
+        if (galleryCount < MIN_GALLERY_IMAGES) {
+            showToast(`Please upload at least ${MIN_GALLERY_IMAGES} More Images (${galleryCount} added).`, "error");
+            document.getElementById("more_images_field")?.scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+        }
+
         setUpdateLoading(true);
         setMessage("");
         setMessageType("");
@@ -578,6 +627,11 @@ export default function Update() {
             const response = await updateProperty(router.query.id, formData);
 
             showToast(response?.message || "Property updated successfully.");
+
+            if (fromRequest) {
+                router.push(backPath);
+                return;
+            }
 
             if (response?.data?.property) {
                 fillFromProperty(response.data.property);
@@ -671,7 +725,7 @@ export default function Update() {
 
                             <button
                                 type="button"
-                                onClick={() => router.push("/admin/propertyManagement/propertyList")}
+                                onClick={() => router.push(backPath)}
                                 className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-[#001737] transition hover:border-[#E87722] hover:text-[#E87722]"
                             >
                                 <FiArrowLeft size={16} />
@@ -682,13 +736,19 @@ export default function Update() {
                         {sections.map((section) => (
                             <section
                                 key={section.title}
-                                className="mb-8"
+                                className={sectionCardClass}
                             >
                                 <h3 className={sectionTitleClass}>
                                     {section.title}
                                 </h3>
 
-                                <div className="grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                                <div
+                                    className={
+                                        section.title === "Location Details"
+                                            ? "grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-3"
+                                            : fieldGridClass
+                                    }
+                                >
                                     {/* Category -> Sub Category (saved as property_type) */}
                                     {section.title === "Basic Property Information" && (
                                         <CategoryFields
@@ -731,8 +791,10 @@ export default function Update() {
                                             key={field.name}
                                             className={
                                                 field.full
-                                                    ? "sm:col-span-2 lg:col-span-3"
-                                                    : ""
+                                                    ? fullSpanClass
+                                                    : field.name === "title"
+                                                      ? "xl:col-span-2"
+                                                      : ""
                                             }
                                         >
                                             <label
@@ -806,10 +868,9 @@ export default function Update() {
                                             )}
                                         </div>
                                     ))}
-                                </div>
 
-                                {section.title === "Location Details" && (
-                                    <div className="mt-5 grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                                    {section.title === "Location Details" && (
+                                    <>
                                         {["latitude", "longitude"].map((name) => (
                                             <div key={name}>
                                                 <label htmlFor={name} className={labelClass}>
@@ -833,24 +894,28 @@ export default function Update() {
                                             </div>
                                         ))}
 
-                                        <div className="flex items-end pb-2.5 text-xs">
-                                            {geoStatus === "loading" && (
-                                                <span className="text-[#62748E]">Finding location...</span>
-                                            )}
-                                            {geoStatus === "found" && (
-                                                <span className="text-green-700">✓ Location updated from address</span>
-                                            )}
-                                            {geoStatus === "error" && (
-                                                <span className="text-red-600">
-                                                    Location not found. Check locality / city / state.
-                                                </span>
-                                            )}
-                                        </div>
+                                    </>
+                                    )}
+                                </div>
+
+                                {section.title === "Location Details" && geoStatus && (
+                                    <div className="mt-2 text-xs empty:hidden">
+                                        {geoStatus === "loading" && (
+                                            <span className="text-[#62748E]">Finding location...</span>
+                                        )}
+                                        {geoStatus === "found" && (
+                                            <span className="text-green-700">✓ Location updated from address</span>
+                                        )}
+                                        {geoStatus === "error" && (
+                                            <span className="text-red-600">
+                                                Location not found. Check locality / city / state.
+                                            </span>
+                                        )}
                                     </div>
                                 )}
 
                                 {section.title === "Agent Details" && (
-                                    <label className="mt-5 flex cursor-pointer items-center gap-3 text-sm font-medium text-[#1A1F36]">
+                                    <label className="mt-4 flex cursor-pointer items-center gap-3 text-sm font-medium text-[#1A1F36]">
                                         <input
                                             type="checkbox"
                                             checked={form.agent_verified}
@@ -870,17 +935,18 @@ export default function Update() {
                         ))}
 
                         {/* Homepage Display */}
-                        <section className="mb-8">
+                        <section className={sectionCardClass}>
                             <h3 className="mb-2 border-b border-gray-100 pb-3 text-base font-bold text-[#001737]">
                                 Homepage Display
                             </h3>
 
-                            <p className="mb-5 text-sm text-[#62748E]">
+                            <p className="mb-4 text-sm text-[#62748E]">
                                 Show this property in homepage sections (website and mobile app, nearest first).
                             </p>
 
-                            <div className="grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                                <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-[#1A1F36]">
+                            {/* Options side by side, each on one line */}
+                            <div className="flex flex-wrap gap-3">
+                                <label className="flex cursor-pointer items-center gap-3 whitespace-nowrap rounded-lg border border-gray-200 px-4 py-3 text-sm font-medium text-[#1A1F36] transition hover:border-[#E87722]">
                                     <input
                                         type="checkbox"
                                         checked={form.is_featured}
@@ -892,7 +958,7 @@ export default function Update() {
                                     Featured Properties
                                 </label>
 
-                                <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-[#1A1F36]">
+                                <label className="flex cursor-pointer items-center gap-3 whitespace-nowrap rounded-lg border border-gray-200 px-4 py-3 text-sm font-medium text-[#1A1F36] transition hover:border-[#E87722]">
                                     <input
                                         type="checkbox"
                                         checked={form.is_luxury}
@@ -903,29 +969,27 @@ export default function Update() {
                                     />
                                     Premium Luxury Listings
                                 </label>
-
-                                {/* Options from Admin -> Card Badges */}
-                                <CardBadgeField value={form.badge} onChange={handleChange} labelClass={labelClass} inputClass={inputClass} />
                             </div>
                         </section>
 
-                        <section className="mb-8">
+                        <section className={sectionCardClass}>
                             <h3 className="mb-2 border-b border-gray-100 pb-3 text-base font-bold text-[#001737]">
                                 Property Images
                             </h3>
 
-                            <p className="mb-5 text-sm text-[#62748E]">
+                            <p className="mb-4 text-sm text-[#62748E]">
                                 Choose a new image only if you want to replace the current one.
                                 JPG, PNG or WEBP, max{" "}
                                 <span className="font-semibold text-[#001737]">{MAX_IMAGE_KB} KB</span>{" "}
                                 each.
                             </p>
 
-                            {/* Main Image (+ old properties: Image 2 / Image 3) */}
+                            {/* Main Image, Floor Plan, Agent Image (+ old properties: Image 2 / Image 3) in one row */}
                             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                                 <ImageField
                                     label="Main Property Image"
                                     name="main_image"
+                                    required
                                     size={PROPERTY_IMAGE_SIZES.main}
                                     preview={imagePreviews.main_image}
                                     selectedFile={images.main_image}
@@ -955,17 +1019,43 @@ export default function Update() {
                                     onRemove={removeImage}
                                     />
                                 )}
+
+                                <ImageField
+                                    label="Floor Plan Image"
+                                    name="floor_plan_image"
+                                    size={PROPERTY_IMAGE_SIZES.floor}
+                                    preview={imagePreviews.floor_plan_image}
+                                    selectedFile={images.floor_plan_image}
+                                    onChange={handleImageChange}
+                                    onRemove={removeImage}
+                                />
+
+                                <ImageField
+                                    label="Agent Image"
+                                    name="agent_image"
+                                    size={PROPERTY_IMAGE_SIZES.agent}
+                                    preview={imagePreviews.agent_image}
+                                    selectedFile={images.agent_image}
+                                    onChange={handleImageChange}
+                                    onRemove={removeImage}
+                                />
                             </div>
 
                             {/* Add More Images */}
-                            <div className="mt-6">
-                                <label className={labelClass}>More Images</label>
+                            <div id="more_images_field" className="mt-6 border-t border-gray-100 pt-5">
+                                <label className={labelClass}>
+                                    More Images <span className="text-red-500">*</span>{" "}
+                                    <span className={`text-xs font-semibold ${galleryCount >= MIN_GALLERY_IMAGES ? "text-green-700" : "text-red-500"}`}>
+                                        ({galleryCount}/{MIN_GALLERY_IMAGES} minimum)
+                                    </span>
+                                </label>
                                 <p className="mb-0 mt-1 text-xs text-[#62748E]">
-                                    Recommended: {PROPERTY_IMAGE_SIZES.gallery.width} × {PROPERTY_IMAGE_SIZES.gallery.height} px ({PROPERTY_IMAGE_SIZES.gallery.ratio}) for every image.
+                                    Min {MIN_GALLERY_IMAGES} images · {PROPERTY_IMAGE_SIZES.gallery.width} × {PROPERTY_IMAGE_SIZES.gallery.height} px ({PROPERTY_IMAGE_SIZES.gallery.ratio})
                                 </p>
 
-                                {existingGallery.length > 0 && (
-                                    <div className="mt-1.5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                                {/* Saved + new images in one grid, 4 per line */}
+                                {(existingGallery.length > 0 || extraImages.length > 0) && (
+                                    <div className="mt-1.5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                                         {existingGallery.map((url, index) => (
                                             <div
                                                 key={url}
@@ -987,17 +1077,14 @@ export default function Update() {
                                                 </button>
                                             </div>
                                         ))}
-                                    </div>
-                                )}
 
-                                {extraImages.length > 0 && (
-                                    <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                                         {extraImages.map((slot, index) => (
                                             <div key={slot.id}>
                                                 <div className="flex items-center justify-between">
                                                     <span className="text-xs text-[#62748E]">
                                                         New Image {index + 1}
                                                     </span>
+                                                    {existingGallery.length + extraImages.length > MIN_GALLERY_IMAGES && (
                                                     <button
                                                         type="button"
                                                         onClick={() => removeImageSlot(slot.id)}
@@ -1006,9 +1093,19 @@ export default function Update() {
                                                     >
                                                         <FiX size={16} />
                                                     </button>
+                                                    )}
                                                 </div>
 
+                                                {/* Chosen picture shows here */}
+                                                <FilePreview
+                                                    file={slot.file}
+                                                    alt={`New image ${index + 1}`}
+                                                    className="h-28"
+                                                    onRemove={() => clearImageSlot(slot.id)}
+                                                />
+
                                                 <input
+                                                    key={`${slot.id}-${slot.inputKey || 0}`}
                                                     type="file"
                                                     accept="image/*"
                                                     onChange={(event) =>
@@ -1041,33 +1138,13 @@ export default function Update() {
                                     Add More Image
                                 </button>
                             </div>
-
-                            {/* Floor Plan & Agent Images */}
-                            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                                <ImageField
-                                    label="Floor Plan Image"
-                                    name="floor_plan_image"
-                                    size={PROPERTY_IMAGE_SIZES.floor}
-                                    preview={imagePreviews.floor_plan_image}
-                                    selectedFile={images.floor_plan_image}
-                                    onChange={handleImageChange}
-                                    onRemove={removeImage}
-                                />
-
-                                <ImageField
-                                    label="Agent Image"
-                                    name="agent_image"
-                                    size={PROPERTY_IMAGE_SIZES.agent}
-                                    preview={imagePreviews.agent_image}
-                                    selectedFile={images.agent_image}
-                                    onChange={handleImageChange}
-                                    onRemove={removeImage}
-                                />
-                            </div>
                         </section>
 
+                        <div className={`${sectionCardClass} [&>section]:mb-0`}>
                         <PropertyVideoField value={video} onChange={setVideo} labelClass={labelClass} inputClass={inputClass} fileInputClass={fileInputClass} />
+                        </div>
 
+                        <div className={`${sectionCardClass} [&>section]:mb-0`}>
                         <PropertySeoFields
                             values={form}
                             onChange={(patch) =>
@@ -1077,12 +1154,13 @@ export default function Update() {
                             inputClass={inputClass}
                             labelClass={labelClass}
                         />
+                        </div>
 
                         <div className="flex flex-col-reverse justify-end gap-3 border-t border-gray-200 pt-6 sm:flex-row">
                             <button
                                 type="button"
                                 disabled={updateLoading}
-                                onClick={() => router.push("/admin/propertyManagement/propertyList")}
+                                onClick={() => router.push(backPath)}
                                 className="rounded-lg border border-gray-300 px-6 py-2.5 text-sm font-semibold text-[#001737] transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Cancel

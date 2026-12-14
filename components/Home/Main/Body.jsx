@@ -33,7 +33,7 @@ export default function Body({ banners = null, listings = null, youtuberVideos =
       <ExploreProperties />
       <PremiumLuxury loading={loading} properties={luxury.items} nearby={luxury.nearby} />
       <MiddleColumn />
-      <TopAgents properties={agentProperties} propertiesNearby={featured.nearby || luxury.nearby} />
+      <TopAgents properties={agentProperties} propertiesNearby={featured.nearby || luxury.nearby} grey />
       <YoutuberVideos initialVideos={youtuberVideos} />
       <UpcomingEvents />
       <Blogs />

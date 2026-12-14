@@ -20,8 +20,8 @@ const MAX_VIDEO_MB = 30;
 // (desktop ads: 464 × 2220 px, mobile images: 825 × 1024 px).
 // desktop = left / right column next to the page, mobile = phones / tablets.
 const IMAGE_SIZES = {
-    desktop: { width: 464, height: 2220, ratio: "about 1:4.8", note: "Long tall strip, shows in the left / right column next to the page." },
-    mobile: { width: 825, height: 1024, ratio: "about 4:5", note: "Shows on phones / tablets instead of the desktop image." },
+    desktop: { width: 464, height: 2220, ratio: "about 1:4.8", note: "Tall strip, side columns." },
+    mobile: { width: 825, height: 1024, ratio: "about 4:5", note: "Phones / tablets." },
 };
 
 // Picture shape this far off the recommended one -> warning (it will look cropped / squeezed)
@@ -54,22 +54,22 @@ function ImageSizeHint({ size, src }) {
     const tooSmall = actual && !offShape && actual.width < size.width;
 
     return (
-        <div className="mt-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-[#62748E]">
-            <p className="mb-0">
+        <div className="mt-2 rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-[11px] text-[#62748E]">
+            <p className="mb-0 truncate">
                 <span className="font-semibold text-[#E87722]">
-                    Recommended size: {size.width} × {size.height} px
+                    {size.width} × {size.height} px
                 </span>{" "}
-                (width × height, ratio {size.ratio}). {size.note}
+                ({size.ratio}) · {size.note}
             </p>
 
             {actual && (
-                <p className={`mb-0 mt-1 font-medium ${offShape || tooSmall ? "text-red-600" : "text-green-700"}`}>
-                    Selected image: {actual.width} × {actual.height} px
+                <p className={`mb-0 mt-1 truncate font-medium ${offShape || tooSmall ? "text-red-600" : "text-green-700"}`}>
+                    Selected: {actual.width} × {actual.height} px
                     {offShape
-                        ? ` - shape does not match, it may look cropped or squeezed. Use about ${size.width} × ${size.height} px.`
+                        ? " · shape differs, may crop"
                         : tooSmall
-                          ? ` - smaller than recommended, it may look blurry.`
-                          : " - looks good."}
+                          ? " · small, may blur"
+                          : " · looks good"}
                 </p>
             )}
         </div>

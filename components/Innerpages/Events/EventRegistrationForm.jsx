@@ -1,9 +1,27 @@
 import React, { useState } from "react";
 import { Spinner } from "@heroui/react";
-import { FaCalendarCheck, FaCheckCircle } from "react-icons/fa";
-import { submitEnquiryForm } from "../../../utils/fetchApi";
+import { FaCalendarCheck, FaCheckCircle, FaWhatsapp } from "react-icons/fa";
+import { FiMail, FiMapPin, FiPhone, FiUser } from "react-icons/fi";
+import Tmodal from "../../Tmodal/Tmodal";
+import { registerForEvent, submitEnquiryForm } from "../../../utils/fetchApi";
 import { formatEventDateRange } from "./eventUtils";
 import PhoneOtpField, { isValidEmail, isValidMobile } from "../../Common/PhoneOtpField";
+
+// "+91 98765 43210" style; 10-digit numbers (with or without a leading 0) get +91
+const displayPhone = (phone = "") => {
+    const value = String(phone).trim();
+    if (value.startsWith("+")) return value;
+    const digits = value.replace(/\D/g, "").replace(/^0+/, "");
+    return digits.length === 10 ? `+91 ${digits.slice(0, 5)} ${digits.slice(5)}` : value;
+};
+const telPhone = (phone = "") => {
+    const digits = String(phone).replace(/\D/g, "").replace(/^0+/, "");
+    return digits.length === 10 ? `+91${digits}` : `+${digits}`;
+};
+const whatsappPhone = (phone = "") => {
+    const digits = String(phone).replace(/\D/g, "").replace(/^0+/, "");
+    return digits.length === 10 ? `91${digits}` : digits;
+};
 
 const initialForm = {
     event: "",
@@ -22,7 +40,8 @@ const labelClass = "mb-1.5 block text-[13px] font-semibold text-[var(--text-colo
 /**
  * Register for an event, or send a general event enquiry.
  * fixedEvent: event detail page -> form is only for that event (no event dropdown).
- * Saved with the property enquiries (POST /api/enquiry with `event`).
+ * fixedEvent: POST /api/events/register (like Get Number) -> organizer contact shown after submit.
+ * Event list form: POST /api/enquiry with `event` (no contact in the response).
  */
 export default function EventRegistrationForm({ events = [], fixedEvent = null, idPrefix = "er" }) {
     const fixedValue = fixedEvent ? fixedEvent.slug || String(fixedEvent.id) : "";
@@ -33,6 +52,7 @@ export default function EventRegistrationForm({ events = [], fixedEvent = null, 
     const [phoneToken, setPhoneToken] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const [result, setResult] = useState(null);
+    const [contactOpen, setContactOpen] = useState(false);
 
     const handleChange = (event) => {
         const { name, value } = event.target;
@@ -66,7 +86,7 @@ export default function EventRegistrationForm({ events = [], fixedEvent = null, 
         setSubmitting(true);
         setResult(null);
 
-        const res = await submitEnquiryForm({
+        const payload = {
             event: form.event || undefined,
             attendees: form.event ? Number(form.attendees) || 1 : undefined,
             name: form.name.trim(),
@@ -74,14 +94,19 @@ export default function EventRegistrationForm({ events = [], fixedEvent = null, 
             email: form.email.trim(),
             message: form.message.trim() || undefined,
             phone_verification_token: phoneToken,
-        });
+        };
+
+        // Event detail page: registration API answers with the organizer contact
+        const res = fixedEvent ? await registerForEvent(payload) : await submitEnquiryForm(payload);
 
         setSubmitting(false);
 
         if (res?.status) {
             setForm(startForm);
             setPhoneToken("");
-            setResult({ ok: true, message: res.message });
+            setResult({ ok: true, message: res.message, contact: res.data?.contact || null, event: res.data?.event || null });
+            // Who created the event, with number: shown in a popup right away
+            if (res.data?.contact) setContactOpen(true);
         } else {
             // Verification expired on the server -> verify again
             if (res?.requires_otp) setPhoneToken("");
@@ -91,7 +116,7 @@ export default function EventRegistrationForm({ events = [], fixedEvent = null, 
 
     return (
         <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-[0_14px_40px_rgba(18,48,95,0.12)]">
-            <div className="px-5 py-4" style={{ background: "linear-gradient(120deg, #12305F 0%, #1B4380 100%)" }}>
+            <div className="px-4 py-4" style={{ background: "linear-gradient(120deg, #12305F 0%, #1B4380 100%)" }}>
                 <p className="mb-0 flex items-center gap-2 text-[17px] font-bold text-white">
                     <FaCalendarCheck className="text-[#F2B544]" /> {fixedEvent ? "Register for this Event" : "Register for an Event"}
                 </p>
@@ -103,9 +128,50 @@ export default function EventRegistrationForm({ events = [], fixedEvent = null, 
             </div>
 
             {result?.ok ? (
-                <div className="px-5 py-10 text-center">
+                <div className="px-4 py-10 text-center">
                     <FaCheckCircle className="mx-auto text-[40px] text-green-500" />
                     <p className="mb-0 mt-3 text-[15px] font-semibold text-[var(--text-color1)]">{result.message}</p>
+
+                    {/* Organizer contact (only after registering) */}
+                    {result.contact ? (
+                        <div className="mt-5 rounded-xl border border-gray-100 bg-gray-50 p-4 text-left">
+                            <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-gray-500">Organizer Contact</p>
+                            {result.contact.name && (
+                                <p className="mb-2 flex items-center gap-2 text-[14px] font-semibold text-[var(--text-color1)]">
+                                    <FiUser className="shrink-0 text-gray-400" />
+                                    {result.contact.name}
+                                    {result.contact.brand ? <span className="font-normal text-gray-500">· {result.contact.brand}</span> : null}
+                                </p>
+                            )}
+                            {result.contact.phone && (
+                                <a
+                                    href={`tel:${telPhone(result.contact.phone)}`}
+                                    className="mb-2 flex items-center gap-2 text-[14px] font-semibold text-[var(--primary-color)] no-underline hover:underline"
+                                >
+                                    <FiPhone className="shrink-0" /> {displayPhone(result.contact.phone)}
+                                </a>
+                            )}
+                            {result.contact.email && (
+                                <a
+                                    href={`mailto:${result.contact.email}`}
+                                    className="flex items-center gap-2 break-all text-[14px] font-semibold text-[var(--primary-color)] no-underline hover:underline"
+                                >
+                                    <FiMail className="shrink-0" /> {result.contact.email}
+                                </a>
+                            )}
+                        </div>
+                    ) : fixedEvent ? (
+                        <p className="mb-0 mt-2 text-[13px] text-gray-500">The organizer will contact you with the event details.</p>
+                    ) : null}
+                    {result.contact && (
+                        <button
+                            type="button"
+                            onClick={() => setContactOpen(true)}
+                            className="mt-4 block w-full rounded-xl bg-[var(--primary-color)] px-5 py-2.5 text-[14px] font-semibold text-white transition hover:opacity-90"
+                        >
+                            View Organizer Details
+                        </button>
+                    )}
                     <button
                         type="button"
                         onClick={() => setResult(null)}
@@ -115,7 +181,7 @@ export default function EventRegistrationForm({ events = [], fixedEvent = null, 
                     </button>
                 </div>
             ) : (
-                <form onSubmit={handleSubmit} className="space-y-3.5 p-5">
+                <form onSubmit={handleSubmit} className="space-y-3.5 px-4 py-5">
                     {!fixedEvent && (
                     <div>
                         <label htmlFor={`${idPrefix}_event`} className={labelClass}>Event</label>
@@ -240,6 +306,97 @@ export default function EventRegistrationForm({ events = [], fixedEvent = null, 
                     </button>
                 </form>
             )}
+            {/* After registering: who created this event, with number */}
+            <Tmodal isOpen={contactOpen && Boolean(result?.contact)} onClose={() => setContactOpen(false)} size="md" title="Registration Confirmed">
+                {result?.contact && (
+                    <div className="space-y-4 pb-3">
+                        <div className="flex items-start gap-3 rounded-xl bg-green-50 p-3 text-[13px] text-green-800">
+                            <FaCheckCircle className="mt-0.5 shrink-0 text-[18px] text-green-600" />
+                            <span>{result.message}</span>
+                        </div>
+
+                        <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4">
+                            <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-gray-500">Event created by</p>
+                            <div className="flex items-center gap-3">
+                                {result.contact.image ? (
+                                    <img src={result.contact.image} alt={result.contact.name} className="h-14 w-14 shrink-0 rounded-full object-cover" />
+                                ) : (
+                                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[var(--primary-color)] text-xl font-bold uppercase text-white">
+                                        {(result.contact.name || "?").trim().charAt(0)}
+                                    </span>
+                                )}
+                                <div className="min-w-0">
+                                    <p className="mb-0 flex flex-wrap items-center gap-2 text-[16px] font-bold text-[var(--text-color1)]">
+                                        <span className="break-words">{result.contact.name}</span>
+                                        {result.contact.role && (
+                                            <span className="rounded bg-orange-100 px-1.5 py-0.5 text-[11px] font-semibold text-[#E87722]">{result.contact.role}</span>
+                                        )}
+                                    </p>
+                                    {result.contact.brand && <p className="mb-0 text-[13px] text-gray-500">{result.contact.brand}</p>}
+                                    {result.contact.city && (
+                                        <p className="mb-0 flex items-center gap-1 text-[12px] text-gray-500"><FiMapPin className="shrink-0" /> {result.contact.city}</p>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="mt-4 space-y-2">
+                                {result.contact.phone && (
+                                    <a
+                                        href={`tel:${telPhone(result.contact.phone)}`}
+                                        className="flex items-center gap-2 text-[15px] font-semibold text-[var(--primary-color)] no-underline hover:underline"
+                                    >
+                                        <FiPhone className="shrink-0" /> {displayPhone(result.contact.phone)}
+                                    </a>
+                                )}
+                                {result.contact.email && (
+                                    <a
+                                        href={`mailto:${result.contact.email}`}
+                                        className="flex items-center gap-2 break-all text-[14px] font-semibold text-[var(--primary-color)] no-underline hover:underline"
+                                    >
+                                        <FiMail className="shrink-0" /> {result.contact.email}
+                                    </a>
+                                )}
+                            </div>
+
+                            {/* Organizer / contact typed in the event (when different) */}
+                            {(result.contact.organizer || result.contact.event_phone || result.contact.event_email) && (
+                                <div className="mt-3 border-t border-gray-200 pt-3 text-[13px] text-gray-600">
+                                    <p className="mb-1 flex items-center gap-1.5"><FiUser className="shrink-0 text-gray-400" /> Organizer: <b>{result.contact.organizer || result.contact.name}</b></p>
+                                    {result.contact.event_phone && (
+                                        <a href={`tel:${telPhone(result.contact.event_phone)}`} className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--primary-color)] no-underline hover:underline">
+                                            <FiPhone className="shrink-0" /> {displayPhone(result.contact.event_phone)}
+                                        </a>
+                                    )}
+                                    {result.contact.event_email && (
+                                        <a href={`mailto:${result.contact.event_email}`} className="flex items-center gap-1.5 break-all font-semibold text-[var(--primary-color)] no-underline hover:underline">
+                                            <FiMail className="shrink-0" /> {result.contact.event_email}
+                                        </a>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+
+                        {result.contact.phone && (
+                            <div className="grid grid-cols-2 gap-3">
+                                <a
+                                    href={`tel:${telPhone(result.contact.phone)}`}
+                                    className="flex items-center justify-center gap-2 rounded-xl bg-[var(--primary-color)] py-2.5 text-[14px] font-semibold text-white no-underline hover:opacity-90 hover:text-white"
+                                >
+                                    <FiPhone /> Call Now
+                                </a>
+                                <a
+                                    href={`https://wa.me/${whatsappPhone(result.contact.phone)}?text=${encodeURIComponent(`Hi, I have registered for "${result.event?.title || "your event"}".`)}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex items-center justify-center gap-2 rounded-xl border border-green-600 py-2.5 text-[14px] font-semibold text-green-700 no-underline hover:bg-green-50"
+                                >
+                                    <FaWhatsapp /> WhatsApp
+                                </a>
+                            </div>
+                        )}
+                    </div>
+                )}
+            </Tmodal>
         </div>
     );
 }

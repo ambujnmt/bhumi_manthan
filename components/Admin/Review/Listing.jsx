@@ -12,6 +12,7 @@ import { dangerActionButtonClass } from "../actionButtonClass";
 import { showToast } from "../../../store/toast";
 import { useAdminPermission } from "../../../utils/adminPermissions";
 import { approveReview, deleteReview, getAdminReviews, rejectReview } from "../../../utils/adminFetchApi";
+import { refreshApprovalCounts } from "../../../utils/approvalCounts";
 
 const TABS = [
     { key: "pending", label: "Pending" },
@@ -119,7 +120,11 @@ export default function Listing() {
         },
     };
 
-    const reload = () => setReloadKey((key) => key + 1);
+    // List + sidebar "Review Requests" count
+    const reload = () => {
+        setReloadKey((key) => key + 1);
+        refreshApprovalCounts();
+    };
 
     const handleApprove = async (item) => {
         setBusyId(item.id);
@@ -169,7 +174,7 @@ export default function Listing() {
             <PageTitle
                 breadCrumbItems={[
                     { label: "Dashboard", path: "/admin/dashboard" },
-                    { label: "Reviews", active: true },
+                    { label: "Review Requests", active: true },
                 ]}
                 title="Review Approval"
             />
@@ -210,8 +215,8 @@ export default function Listing() {
             {/* Search */}
             <div className="relative mt-3 mb-4 w-full sm:max-w-sm">
                 <FiSearch size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input
-                    type="text"
+                <input autoComplete="off" name="search_query"
+                    type="search"
                     placeholder="Search by review, seller / broker, buyer..."
                     value={search}
                     onChange={(e) => {

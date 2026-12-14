@@ -5,6 +5,9 @@
 // Bhumi Manthan Video Tour page (videos from Admin -> YouTuber Videos)
 export const VIDEO_TOUR_LINK = { title: "Video Tour", href: "/web/videoTour" };
 
+// Loans & Finance page ("Coming Soon" for now): every link of that footer column opens it
+export const LOANS_FINANCE_PATH = "/web/loansFinance";
+
 const footerDefaults = {
   logo: "/assets/img/footer-logo.png",
 
@@ -44,12 +47,12 @@ const footerDefaults = {
     {
       title: "Loans & Finance",
       links: [
-        { title: "Home Loans", href: "#" },
-        { title: "Gold Loans", href: "#" },
-        { title: "Property Valuation", href: "#" },
-        { title: "Legal Verification", href: "#" },
-        { title: "Escrow Services", href: "#" },
-        { title: "Trusted Partners", href: "#" },
+        { title: "Home Loans", href: LOANS_FINANCE_PATH },
+        { title: "Gold Loans", href: LOANS_FINANCE_PATH },
+        { title: "Property Valuation", href: LOANS_FINANCE_PATH },
+        { title: "Legal Verification", href: LOANS_FINANCE_PATH },
+        { title: "Escrow Services", href: LOANS_FINANCE_PATH },
+        { title: "Trusted Partners", href: LOANS_FINANCE_PATH },
       ],
     },
   ],
@@ -86,9 +89,27 @@ const withVideoTour = (columns) => {
   );
 };
 
+// "Loans & Finance" column: links without a real page ("#" / empty) open the Loans & Finance
+// page. A real link set by admin is kept.
+const withLoansFinance = (columns) =>
+  columns.map((column) => {
+    if (!/loan|finance/i.test(column?.title || "")) return column;
+
+    return {
+      ...column,
+      links: (column.links || []).map((link) => {
+        const href = String(link?.href || "").trim();
+
+        return href === "" || href === "#" || href.startsWith(`${LOANS_FINANCE_PATH}?`)
+          ? { ...link, href: LOANS_FINANCE_PATH }
+          : link;
+      }),
+    };
+  });
+
 // Saved settings on top of defaults (missing keys -> default)
 export const mergeFooter = (saved) => {
-  if (!saved) return footerDefaults;
+  if (!saved) return { ...footerDefaults, columns: withLoansFinance(footerDefaults.columns) };
 
   return {
     ...footerDefaults,
@@ -96,7 +117,7 @@ export const mergeFooter = (saved) => {
     logo: saved.logo || footerDefaults.logo,
     social: { ...footerDefaults.social, ...(saved.social || {}) },
     contact: { ...footerDefaults.contact, ...(saved.contact || {}) },
-    columns: Array.isArray(saved.columns) ? withVideoTour(saved.columns) : footerDefaults.columns,
+    columns: withLoansFinance(Array.isArray(saved.columns) ? withVideoTour(saved.columns) : footerDefaults.columns),
     bottom_links: Array.isArray(saved.bottom_links) ? saved.bottom_links : footerDefaults.bottom_links,
   };
 };

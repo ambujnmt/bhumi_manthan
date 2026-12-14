@@ -7,6 +7,7 @@ import { useAdminPermission } from "../../../utils/adminPermissions";
 import PageTitle from "../../Breadcrumb/PageTitle";
 import { Link, Spinner } from "@heroui/react";
 import { getUsers, deleteUser, permanentDeleteUser, getAdminRoles, saveAdminStaff, updateUser, getBuyerCities, downloadBuyersCsv } from "../../../utils/adminFetchApi";
+import { getStates } from "../../../utils/fetchApi";
 import { showToast } from "../../../store/toast";
 import { AiOutlineEye } from "react-icons/ai";
 import Pagination from "../../Pagination/Pagination";
@@ -16,6 +17,7 @@ import { useUser } from "../../../context/UserContext";
 import { Tooltip } from "@heroui/react";
 import { FaRegTrashCan } from "react-icons/fa6";
 import Tmodal from "../../Tmodal/Tmodal";
+import StrongPasswordInput, { passwordIssue } from "../StrongPasswordInput";
 import DetailModal from "./DetailModal";
 import UserUpdate from "./Update";
 import ModerationModal from "./ModerationModal";
@@ -118,7 +120,7 @@ const [deleteLoading, setDeleteLoading] = useState(false);
     // Download buyers (customers) as CSV: all, one city, or one buyer (row icon)
     const [buyerModalOpen, setBuyerModalOpen] = useState(false);
     const [buyerScope, setBuyerScope] = useState("all");
-    const [buyerCity, setBuyerCity] = useState("");
+    const [buyerCityList, setBuyerCityList] = useState([]); // selected cities (several allowed)
     const [buyerCitySearch, setBuyerCitySearch] = useState("");
     const [buyerId, setBuyerId] = useState("");
     const [buyerSearch, setBuyerSearch] = useState("");
@@ -127,9 +129,15 @@ const [deleteLoading, setDeleteLoading] = useState(false);
     const [buyerDownloading, setBuyerDownloading] = useState(false);
     const [downloadingBuyerId, setDownloadingBuyerId] = useState(null);
 
+    // A city without buyers has nothing to download
+    const buyerCityHasBuyers = buyerCities.some((item) => buyerCityList.includes(item.city) && item.buyers > 0);
+
+    const toggleBuyerCity = (city) =>
+        setBuyerCityList((list) => (list.includes(city) ? list.filter((item) => item !== city) : [...list, city]));
+
     const openBuyerModal = async () => {
         setBuyerScope("all");
-        setBuyerCity("");
+        setBuyerCityList([]);
         setBuyerCitySearch("");
         setBuyerId("");
         setBuyerSearch("");
@@ -137,8 +145,32 @@ const [deleteLoading, setDeleteLoading] = useState(false);
         setBuyerCitiesLoading(true);
 
         try {
-            const res = await getBuyerCities();
-            setBuyerCities(res?.data?.cities || []);
+            // Cities with buyers (+ count) and every city of the States & Cities list
+            const [res, statesRes] = await Promise.all([
+                getBuyerCities(),
+                getStates(true, true).catch(() => null),
+            ]);
+            const withBuyers = res?.data?.cities || [];
+            const states = statesRes?.data?.states || statesRes?.data || [];
+
+            // One row per city name (case ignored): buyer cities keep their count, others 0
+            const byName = new Map();
+            withBuyers.forEach((item) => {
+                const key = String(item.city || "").trim().toLowerCase();
+                if (key && !byName.has(key)) byName.set(key, { ...item, buyers: Number(item.buyers) || 0 });
+            });
+            (Array.isArray(states) ? states : []).forEach((state) =>
+                (state.cities || []).forEach((cityItem) => {
+                    const name = String(cityItem.name || "").trim();
+                    const key = name.toLowerCase();
+                    if (key && !byName.has(key)) byName.set(key, { city: name, buyers: 0, state: state.name });
+                })
+            );
+
+            // Cities with buyers first (most buyers on top), then the rest A-Z
+            setBuyerCities(
+                [...byName.values()].sort((a, b) => (b.buyers > 0) - (a.buyers > 0) || b.buyers - a.buyers || a.city.localeCompare(b.city))
+            );
         } catch (error) {
             setBuyerCities([]);
             showToast(error?.message || "Failed to load cities.", "error");
@@ -149,8 +181,8 @@ const [deleteLoading, setDeleteLoading] = useState(false);
 
     // format: "csv" | "xlsx" (Excel)
     const handleBuyerDownload = async (format = "csv") => {
-        if (buyerScope === "city" && !buyerCity) {
-            showToast("Please select a city.", "error");
+        if (buyerScope === "city" && !buyerCityList.length) {
+            showToast("Please select at least one city.", "error");
             return;
         }
 
@@ -163,7 +195,7 @@ const [deleteLoading, setDeleteLoading] = useState(false);
 
         try {
             const fileName = await downloadBuyersCsv({
-                ...(buyerScope === "city" ? { city: buyerCity } : buyerScope === "one" ? { user_id: buyerId } : {}),
+                ...(buyerScope === "city" ? { cities: buyerCityList } : buyerScope === "one" ? { user_id: buyerId } : {}),
                 format,
             });
             showToast(`Downloaded ${fileName}`);
@@ -364,6 +396,13 @@ const handleDeleteConfirm = async () => {
     };
 
     const handleStaffSave = async () => {
+        const issue = passwordIssue(staffForm.password);
+        if (issue) {
+            setModalError(issue);
+            document.getElementById("new_staff_password")?.focus();
+            return;
+        }
+
         setModalSaving(true);
         setModalError("");
 
@@ -485,8 +524,8 @@ const handleDeleteConfirm = async () => {
 
             {/* Search */}
             <div className="mt-4 mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <input
-                    type="text"
+                <input autoComplete="off" name="search_query"
+                    type="search"
                     placeholder="Search by name or email..."
                     value={search}
                     onChange={(e) => {
@@ -920,7 +959,7 @@ const handleDeleteConfirm = async () => {
                         <button
                             type="button"
                             onClick={() => handleBuyerDownload("csv")}
-                            disabled={Boolean(buyerDownloading) || (buyerScope === "city" && !buyerCity) || (buyerScope === "one" && !buyerId)}
+                            disabled={Boolean(buyerDownloading) || (buyerScope === "city" && !buyerCityHasBuyers) || (buyerScope === "one" && !buyerId)}
                             className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-[rgb(232,119,34)] bg-white px-3.5 py-2 text-sm text-[rgb(232,119,34)] transition hover:bg-orange-50 disabled:opacity-60"
                         >
                             {buyerDownloading === "csv" ? <Spinner size="sm" /> : <FiDownload size={15} />}
@@ -929,7 +968,7 @@ const handleDeleteConfirm = async () => {
                         <button
                             type="button"
                             onClick={() => handleBuyerDownload("xlsx")}
-                            disabled={Boolean(buyerDownloading) || (buyerScope === "city" && !buyerCity) || (buyerScope === "one" && !buyerId)}
+                            disabled={Boolean(buyerDownloading) || (buyerScope === "city" && !buyerCityHasBuyers) || (buyerScope === "one" && !buyerId)}
                             className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-[rgb(232,119,34)] px-3.5 py-2 text-sm text-white disabled:opacity-60"
                         >
                             {buyerDownloading === "xlsx" ? <Spinner size="sm" color="white" /> : <FiDownload size={15} />}
@@ -941,7 +980,7 @@ const handleDeleteConfirm = async () => {
                 <div className="space-y-3">
                     {[
                         { value: "all", title: "All buyers", text: "Every customer account (deleted users not included)." },
-                        { value: "city", title: "Buyers of one city", text: "Profile city, or property they wishlisted, viewed or enquired in that city." },
+                        { value: "city", title: "Buyers of selected cities", text: "Pick one or more cities. Profile city, or property they wishlisted, viewed or enquired in those cities." },
                         { value: "one", title: "One buyer", text: "Search a buyer by name, email or phone." },
                     ].map((option) => (
                         <label
@@ -968,7 +1007,8 @@ const handleDeleteConfirm = async () => {
                     {buyerScope === "city" && (() => {
                         const term = buyerCitySearch.trim().toLowerCase();
                         const cities = buyerCities.filter((item) => !term || item.city.toLowerCase().includes(term));
-                        const selectedCity = buyerCities.find((item) => item.city === buyerCity);
+                        const selectedCities = buyerCities.filter((item) => buyerCityList.includes(item.city));
+                        const selectedBuyers = selectedCities.reduce((sum, item) => sum + item.buyers, 0);
 
                         return (
                             <div>
@@ -986,7 +1026,7 @@ const handleDeleteConfirm = async () => {
                                 {/* Search */}
                                 <div className="relative mt-1.5">
                                     <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" size={15} />
-                                    <input
+                                    <input name="search_query" type="search"
                                         id="buyer_city_search"
                                         value={buyerCitySearch}
                                         onChange={(e) => setBuyerCitySearch(e.target.value)}
@@ -1010,7 +1050,8 @@ const handleDeleteConfirm = async () => {
                                 {/* City list */}
                                 <div
                                     role="listbox"
-                                    aria-label="Select city"
+                                    aria-multiselectable="true"
+                                    aria-label="Select cities"
                                     className="mt-2 max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-white p-1"
                                 >
                                     {buyerCitiesLoading ? (
@@ -1018,12 +1059,12 @@ const handleDeleteConfirm = async () => {
                                             <Spinner size="sm" /> Loading cities...
                                         </div>
                                     ) : buyerCities.length === 0 ? (
-                                        <p className="mb-0 px-3 py-6 text-center text-sm text-[#62748E]">No buyer has a city yet.</p>
+                                        <p className="mb-0 px-3 py-6 text-center text-sm text-[#62748E]">No city found.</p>
                                     ) : cities.length === 0 ? (
                                         <p className="mb-0 px-3 py-6 text-center text-sm text-[#62748E]">No city matches your search.</p>
                                     ) : (
                                         cities.map((item) => {
-                                            const selected = item.city === buyerCity;
+                                            const selected = buyerCityList.includes(item.city);
 
                                             return (
                                                 <button
@@ -1031,7 +1072,7 @@ const handleDeleteConfirm = async () => {
                                                     type="button"
                                                     role="option"
                                                     aria-selected={selected}
-                                                    onClick={() => setBuyerCity(item.city)}
+                                                    onClick={() => toggleBuyerCity(item.city)}
                                                     className={`flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left transition ${
                                                         selected ? "bg-orange-50 ring-1 ring-[#E87722]" : "hover:bg-gray-50"
                                                     }`}
@@ -1070,13 +1111,39 @@ const handleDeleteConfirm = async () => {
                                     )}
                                 </div>
 
-                                {/* Selected city summary */}
-                                {selectedCity && (
-                                    <p className="mb-0 mt-2 flex items-center gap-1.5 text-xs text-[#62748E]">
-                                        <FiCheck className="text-[#E87722]" size={13} />
-                                        Selected: <span className="font-semibold text-[#1A1F36]">{selectedCity.city}</span>
-                                        · {selectedCity.buyers} {selectedCity.buyers === 1 ? "buyer" : "buyers"} will be downloaded
-                                    </p>
+                                {/* Selected cities: chips (tap x to remove) + summary */}
+                                {selectedCities.length > 0 && (
+                                    <div className="mt-2">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            {selectedCities.map((item) => (
+                                                <span key={item.city} className="inline-flex items-center gap-1 rounded-full bg-orange-50 py-0.5 pl-2.5 pr-1 text-xs font-semibold text-[#E87722] ring-1 ring-orange-200">
+                                                    {item.city}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => toggleBuyerCity(item.city)}
+                                                        aria-label={`Remove ${item.city}`}
+                                                        className="flex h-4 w-4 items-center justify-center rounded-full hover:bg-orange-100"
+                                                    >
+                                                        <FiX size={11} />
+                                                    </button>
+                                                </span>
+                                            ))}
+                                            <button
+                                                type="button"
+                                                onClick={() => setBuyerCityList([])}
+                                                className="text-xs font-semibold text-[#62748E] underline-offset-2 hover:text-[#E87722] hover:underline"
+                                            >
+                                                Clear all
+                                            </button>
+                                        </div>
+                                        <p className="mb-0 mt-1.5 flex items-center gap-1.5 text-xs text-[#62748E]">
+                                            <FiCheck className="text-[#E87722]" size={13} />
+                                            {selectedCities.length} {selectedCities.length === 1 ? "city" : "cities"} selected
+                                            {selectedBuyers > 0
+                                                ? ` · up to ${selectedBuyers} ${selectedBuyers === 1 ? "buyer" : "buyers"} (a buyer in two cities comes once)`
+                                                : " · no buyer in these cities yet"}
+                                        </p>
+                                    </div>
                                 )}
                             </div>
                         );
@@ -1104,7 +1171,7 @@ const handleDeleteConfirm = async () => {
                                 {/* Search */}
                                 <div className="relative mt-1.5">
                                     <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" size={15} />
-                                    <input
+                                    <input name="search_query" type="search"
                                         id="buyer_search"
                                         value={buyerSearch}
                                         onChange={(e) => setBuyerSearch(e.target.value)}
@@ -1219,7 +1286,6 @@ const handleDeleteConfirm = async () => {
                             { name: "name", label: "Name", placeholder: "Enter name" },
                             { name: "email", label: "Email", type: "email", placeholder: "Enter email" },
                             { name: "phone", label: "Phone", type: "tel", placeholder: "Enter phone" },
-                            { name: "password", label: "Password", type: "password", placeholder: "Min 8 characters" },
                         ].map((field) => (
                             <div key={field.name}>
                                 <label htmlFor={`new_staff_${field.name}`} className={labelClass}>
@@ -1236,6 +1302,13 @@ const handleDeleteConfirm = async () => {
                                 />
                             </div>
                         ))}
+                        <StrongPasswordInput
+                            id="new_staff_password"
+                            value={staffForm.password}
+                            onChange={(password) => setStaffForm((prev) => ({ ...prev, password }))}
+                            inputClass={inputClass}
+                            labelClass={labelClass}
+                        />
                     </div>
 
                     {adminRoleSelect(staffForm.admin_role_id, (e) =>

@@ -4,7 +4,7 @@ import { FiNavigation } from "react-icons/fi";
 import { formatDistance, formatPropertyPrice, imageFallback } from "../../../../utils/formatPrice";
 import SectionSkeleton from "./SectionSkeleton";
 import WishlistButton from "../../../Common/WishlistButton";
-import { BadgePill, badgeText } from "../../../Common/PropertyCardBadge";
+import { ListingTypeBadge } from "../../../Common/PropertyCardBadge";
 import { Link } from "@heroui/react";
 
 // Amenity name -> icon (anything else gets a check mark)
@@ -88,8 +88,8 @@ export default function PremiumLuxury({ loading = false, properties = [], nearby
 
                                     {/* Content */}
                                     <div className="p-4">
-                                        {/* Admin "Card Badge": None = no badge, empty = "Ultra Luxury" */}
-                                        <BadgePill text={badgeText({ ...property, badge: property.badge || "Ultra Luxury" })} className="mb-3" />
+                                        {/* Listing type (For Sale / Rent / Lease) in place of the card badge */}
+                                        <ListingTypeBadge property={property} className="mb-3 max-w-full" />
 
                                         <h2 className="text-[20px] font-bold text-[var(--text-color1)] line-clamp-1">
                                             {property.title}

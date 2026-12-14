@@ -1,8 +1,9 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
-import { FaPlay, FaChevronLeft, FaChevronRight } from "react-icons/fa";
+import { useEffect, useMemo, useState } from "react";
+import NextLink from "next/link";
+import { FaPlay, FaChevronLeft, FaChevronRight, FaArrowRight } from "react-icons/fa";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination } from "swiper/modules";
 
@@ -15,6 +16,9 @@ import PropertyVideoPlayer, {
 } from "../../../Innerpages/PropertyDetails/PropertyVideo";
 
 import { getYoutuberVideos } from "../../../../utils/fetchApi";
+
+// Home slider: latest 20 videos; "View All Videos" opens the full list
+const MAX_ON_HOME = 20;
 
 const YOUTUBE_EMBED =
   /youtube-nocookie\.com\/embed\/([\w-]+)/;
@@ -127,7 +131,13 @@ export default function YoutuberVideos({ initialVideos = null }) {
       );
   }, [initialVideos]);
 
-  if (videos.length === 0) return null;
+  // Newest first (by id), first 20
+  const shown = useMemo(
+    () => [...videos].sort((a, b) => Number(b.id) - Number(a.id)).slice(0, MAX_ON_HOME),
+    [videos]
+  );
+
+  if (shown.length === 0) return null;
 
   return (
     <section
@@ -135,17 +145,26 @@ export default function YoutuberVideos({ initialVideos = null }) {
       aria-labelledby="youtuber-videos-title"
     >
       <div className="container">
-        <div className="mb-6 text-center">
-          <h2
-            id="youtuber-videos-title"
-            className="text-[28px] font-bold text-[var(--text-color1)]"
-          >
-            Watch What YouTubers Say About Us
-          </h2>
+        {/* Header: heading left, "View All Videos" right (same as Upcoming Events) */}
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2
+              id="youtuber-videos-title"
+              className="text-[28px] font-bold text-[var(--text-color1)]"
+            >
+              Watch What YouTubers Say About Us
+            </h2>
 
-          <p className="mb-0 text-[16px] text-[var(--text-color2)]">
-            Property tours and reviews by popular creators
-          </p>
+            <p className="mb-0 text-[16px] text-[var(--text-color2)]">
+              Property tours and reviews by popular creators
+            </p>
+          </div>
+
+          <NextLink href="/web/videoTour" className="shrink-0 no-underline">
+            <h6 className="flex items-center whitespace-nowrap text-[15px] font-semibold text-[var(--text-color3)] hover:text-[var(--primary-color)]">
+              View All Videos &nbsp; <FaArrowRight />
+            </h6>
+          </NextLink>
         </div>
 
         <div className="relative">
@@ -171,7 +190,7 @@ export default function YoutuberVideos({ initialVideos = null }) {
             }}
             className="youtuber-swiper !pb-12"
           >
-            {videos.map((item) => (
+            {shown.map((item) => (
               <SwiperSlide key={item.id} className="h-auto">
                 <VideoCard
                   item={item}

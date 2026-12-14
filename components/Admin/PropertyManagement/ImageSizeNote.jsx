@@ -12,53 +12,53 @@ export const PROPERTY_IMAGE_SIZES = {
         width: 1600,
         height: 900,
         ratio: "16:9",
-        note: "Landscape photo. Keep the main subject in the centre: the edges can be cropped on cards and the slider.",
+        note: "Landscape, subject in centre.",
     },
     gallery: {
         width: 1600,
         height: 900,
         ratio: "16:9",
-        note: "Landscape photo, same as the main image, so the slider looks even.",
+        note: "Landscape, same as main image.",
     },
     floor: {
         width: 1200,
         height: 900,
         ratio: "4:3",
-        note: "Clear floor plan with readable text and room labels.",
+        note: "Clear, readable plan.",
     },
     agent: {
         width: 400,
         height: 400,
         ratio: "1:1",
-        note: "Square photo with the face in the centre (shown in a circle).",
+        note: "Square, face in centre.",
     },
     // Admin -> Banner: home slider (ratio 1922 / 818, full screen height on desktop)
     banner_home: {
         width: 1920,
         height: 818,
         ratio: "about 2.35:1",
-        note: "Home page slider. Phones show the whole picture; big screens fill the screen height, so the left / right edges can be cropped - keep text and key parts in the centre.",
+        note: "Keep text in centre.",
     },
     // Admin -> Banner: Events / Plans page hero background (page heading written on top)
     banner_page: {
         width: 1920,
         height: 818,
         ratio: "about 2.35:1",
-        note: "Background behind the page heading (text is written on top). Top and bottom can be cropped; a calm, slightly dark picture keeps the heading readable.",
+        note: "Calm, slightly dark picture.",
     },
     // Admin -> Events: event page image (full width x 420), event cards (~350 x 190), list highlight
     event: {
         width: 1600,
         height: 900,
         ratio: "16:9",
-        note: "Landscape banner. Keep text and faces in the centre: edges can be cropped on cards and the event page.",
+        note: "Keep text in centre.",
     },
     // Admin -> Projects: project page hero (~900 x 480, name + location written on the bottom) + project cards
     project: {
         width: 1600,
         height: 900,
         ratio: "16:9",
-        note: "Landscape photo. Keep the building in the centre / top: the project name is written over the bottom part, and edges can be cropped.",
+        note: "Building in centre / top.",
     },
 };
 
@@ -110,22 +110,23 @@ export default function ImageSizeNote({ size, file = null }) {
     const { offShape, tooSmall } = checkImageSize(size, actual);
 
     return (
-        <div className="mt-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-[#62748E]">
-            <p className="mb-0">
+        <div className="mt-2 rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-[11px] text-[#62748E]">
+            {/* One short line */}
+            <p className="mb-0 truncate">
                 <span className="font-semibold text-[#E87722]">
-                    Recommended: {size.width} × {size.height} px
+                    {size.width} × {size.height} px
                 </span>{" "}
-                (width × height, {size.ratio}). {size.note}
+                ({size.ratio}) · {size.note}
             </p>
 
             {actual && (
-                <p className={`mb-0 mt-1 font-medium ${offShape || tooSmall ? "text-red-600" : "text-green-700"}`}>
-                    Selected image: {actual.width} × {actual.height} px
+                <p className={`mb-0 mt-1 truncate font-medium ${offShape || tooSmall ? "text-red-600" : "text-green-700"}`}>
+                    Selected: {actual.width} × {actual.height} px
                     {offShape
-                        ? ` - different shape, it may look cropped. Use about ${size.width} × ${size.height} px.`
+                        ? " · shape differs, may crop"
                         : tooSmall
-                          ? " - small, it may look blurry."
-                          : " - looks good."}
+                          ? " · small, may blur"
+                          : " · looks good"}
                 </p>
             )}
         </div>

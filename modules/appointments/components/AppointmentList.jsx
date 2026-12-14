@@ -21,6 +21,22 @@ const ACTIONS = {
   completed: { label: "Complete", className: "bg-blue-600 text-white hover:bg-blue-700" },
 };
 
+// 30 appointments a page
+const PER_PAGE = 30;
+
+// Page numbers with gaps: 1 … 4 5 6 … 12
+const pageNumbers = (current, last) => {
+  const pages = new Set([1, last, current - 1, current, current + 1]);
+  const sorted = [...pages].filter((n) => n >= 1 && n <= last).sort((a, b) => a - b);
+  return sorted.flatMap((n, i) => (i > 0 && n - sorted[i - 1] > 1 ? ["gap-" + n, n] : [n]));
+};
+
+// "Fri, 20 Nov 2026, 10:00 AM - 11:20 AM" -> ["Fri, 20 Nov 2026", "10:00 AM - 11:20 AM"]
+const splitWhen = (label = "") => {
+  const at = label.lastIndexOf(", ");
+  return at > 0 ? [label.slice(0, at), label.slice(at + 2)] : [label, ""];
+};
+
 export default function AppointmentList({ getBookableUrl }) {
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
@@ -47,7 +63,7 @@ export default function AppointmentList({ getBookableUrl }) {
     setLoading(true);
 
     try {
-      const result = await getAppointments({ status, search: debouncedSearch, page });
+      const result = await getAppointments({ status, search: debouncedSearch, page, per_page: PER_PAGE });
       if (requestId !== latestRequest.current) return;
       setData(result);
       setError("");
@@ -109,92 +125,137 @@ export default function AppointmentList({ getBookableUrl }) {
 
       {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
 
-      <div className={`overflow-x-auto rounded-lg border border-gray-200 bg-white transition-opacity ${loading && data ? "opacity-60" : ""}`} aria-busy={loading}>
-        <table className="w-full min-w-[820px] text-left text-sm">
-          <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-[#62748E]">
-            <tr>
-              <th className="px-4 py-3">Customer</th>
-              <th className="px-4 py-3">Listing</th>
-              <th className="px-4 py-3">When</th>
-              {data?.can_view_all && <th className="px-4 py-3">Owner</th>}
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {!data && loading && [...Array(4)].map((_, index) => (
-              <tr key={index}>
-                <td colSpan={6} className="px-4 py-3"><div className="h-10 animate-pulse rounded bg-gray-100" /></td>
-              </tr>
+      {/* Appointments as cards */}
+      <div className={`transition-opacity ${loading && data ? "opacity-60" : ""}`} aria-busy={loading}>
+        {!data && loading && (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {[...Array(6)].map((_, index) => (
+              <div key={index} className="h-56 animate-pulse rounded-xl border border-gray-200 bg-white" />
             ))}
+          </div>
+        )}
 
-            {data && appointments.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-12 text-center text-[#62748E]">
-                  {status || debouncedSearch ? "No appointments match this filter." : "No appointments yet. New bookings will appear here."}
-                </td>
-              </tr>
-            )}
+        {data && appointments.length === 0 && (
+          <div className="rounded-xl border border-gray-200 bg-white px-4 py-12 text-center text-sm text-[#62748E]">
+            {status || debouncedSearch ? "No appointments match this filter." : "No appointments yet. New bookings will appear here."}
+          </div>
+        )}
 
+        {appointments.length > 0 && (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {appointments.map((item) => {
               const url = getBookableUrl?.(item);
               const canCancel = item.allowed_statuses.includes("cancelled");
               const isBusy = busyId === item.id;
+              const [day, time] = splitWhen(item.time_label);
+              const actions = item.allowed_statuses.filter((next) => ACTIONS[next]);
 
               return (
-                <tr key={item.id} className="align-top">
-                  <td className="px-4 py-3">
-                    <p className="mb-0.5 font-semibold text-[#1A1F36]">{item.name}</p>
-                    <a href={`tel:${item.phone}`} className="block text-xs text-[#62748E] no-underline hover:text-[var(--primary-color)]">{item.phone}</a>
-                    <a href={`mailto:${item.email}`} className="block break-all text-xs text-[#62748E] no-underline hover:text-[var(--primary-color)]">{item.email}</a>
-                    {item.message && <p className="mb-0 mt-1 max-w-[240px] whitespace-pre-line break-words text-xs italic text-[#62748E]">{item.message}</p>}
-                  </td>
-                  <td className="max-w-[220px] px-4 py-3 text-[#1A1F36]">
-                    {url ? <a href={url} target="_blank" rel="noreferrer" className="text-[#1A1F36] no-underline hover:text-[var(--primary-color)] hover:underline">{item.bookable_title}</a> : item.bookable_title}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-[#1A1F36]">{item.time_label}</td>
-                  {data.can_view_all && <td className="px-4 py-3 text-[#1A1F36]">{item.owner_name || "-"}</td>}
-                  <td className="px-4 py-3">
-                    <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${STATUS_BADGES[item.status]}`}>{item.status}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap justify-end gap-1.5">
+                <div key={item.id} className="flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition hover:shadow-md">
+                  {/* Date / time + status */}
+                  <div className="flex items-start justify-between gap-2 border-b border-gray-100 bg-gray-50 px-4 py-2.5">
+                    <div>
+                      <p className="mb-0 text-sm font-semibold text-[#1A1F36]">{day}</p>
+                      {time && <p className="mb-0 text-xs text-[#62748E]">{time}</p>}
+                    </div>
+                    <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${STATUS_BADGES[item.status]}`}>{item.status}</span>
+                  </div>
+
+                  <div className="flex flex-1 flex-col px-4 py-3">
+                    {/* Customer */}
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-orange-100 text-sm font-bold uppercase text-[var(--primary-color)]">
+                        {(item.name || "?").trim().charAt(0)}
+                      </span>
+                      <div className="min-w-0 leading-tight">
+                        <p className="mb-0 font-semibold text-[#1A1F36]">{item.name}</p>
+                        <a href={`tel:${item.phone}`} className="mt-0.5 block text-xs text-[#62748E] no-underline hover:text-[var(--primary-color)]">{item.phone}</a>
+                        <a href={`mailto:${item.email}`} className="mt-0.5 block break-all text-xs text-[#62748E] no-underline hover:text-[var(--primary-color)]">{item.email}</a>
+                      </div>
+                    </div>
+
+                    {item.message && (
+                      <p className="mb-0 mt-2.5 whitespace-pre-line break-words rounded-lg bg-gray-50 px-3 py-2 text-xs italic text-[#62748E]">&ldquo;{item.message}&rdquo;</p>
+                    )}
+
+                    {/* Listing + owner */}
+                    <div className="mt-3 space-y-1 text-xs">
+                      <p className="mb-0">
+                        <span className="text-[#94A3B8]">Listing: </span>
+                        {url ? (
+                          <a href={url} target="_blank" rel="noreferrer" className="font-medium text-[#1A1F36] no-underline hover:text-[var(--primary-color)] hover:underline">{item.bookable_title}</a>
+                        ) : (
+                          <span className="font-medium text-[#1A1F36]">{item.bookable_title}</span>
+                        )}
+                      </p>
+                      {data.can_view_all && (
+                        <p className="mb-0">
+                          <span className="text-[#94A3B8]">Owner: </span>
+                          <span className="font-medium text-[#1A1F36]">{item.owner_name || "-"}</span>
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-auto" />
+
+                    {/* Actions */}
+                    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
                       {confirmCancelId === item.id ? (
                         <>
-                          <span className="self-center text-xs text-[#62748E]">Cancel this?</span>
-                          <button type="button" disabled={isBusy} onClick={() => changeStatus(item.id, "cancelled")} className="rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50">Yes, cancel</button>
-                          <button type="button" onClick={() => setConfirmCancelId(null)} className="rounded-md border border-gray-300 px-2.5 py-1.5 text-xs font-semibold text-[#62748E] hover:bg-gray-50">No</button>
+                          <span className="text-xs text-[#62748E]">Cancel this?</span>
+                          <button type="button" disabled={isBusy} onClick={() => changeStatus(item.id, "cancelled")} className="rounded-md bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50">Yes, cancel</button>
+                          <button type="button" onClick={() => setConfirmCancelId(null)} className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-semibold text-[#62748E] hover:bg-gray-50">No</button>
                         </>
                       ) : (
                         <>
-                          {item.allowed_statuses.filter((next) => ACTIONS[next]).map((next) => (
-                            <button key={next} type="button" disabled={isBusy} onClick={() => changeStatus(item.id, next)} className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${ACTIONS[next].className}`}>
+                          {actions.map((next) => (
+                            <button key={next} type="button" disabled={isBusy} onClick={() => changeStatus(item.id, next)} className={`flex-1 rounded-md px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${ACTIONS[next].className}`}>
                               {ACTIONS[next].label}
                             </button>
                           ))}
                           {canCancel && (
-                            <button type="button" disabled={isBusy} onClick={() => setConfirmCancelId(item.id)} className="rounded-md border border-red-300 px-2.5 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50">Cancel</button>
+                            <button type="button" disabled={isBusy} onClick={() => setConfirmCancelId(item.id)} className="flex-1 rounded-md border border-red-300 bg-white px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50">Cancel</button>
                           )}
-                          {item.allowed_statuses.length === 0 && <span className="text-xs text-gray-400">-</span>}
+                          {item.allowed_statuses.length === 0 && <span className="text-xs text-gray-400">No action needed</span>}
                         </>
                       )}
                     </div>
-                  </td>
-                </tr>
+                  </div>
+                </div>
               );
             })}
-          </tbody>
-        </table>
-      </div>
-
-      {pagination && pagination.last_page > 1 && (
-        <div className="mt-4 flex items-center justify-between text-sm text-[#62748E]">
-          <span>{pagination.total} appointments</span>
-          <div className="flex items-center gap-3">
-            <button type="button" disabled={page <= 1 || loading} onClick={() => setPage(page - 1)} className="rounded-md border border-gray-300 bg-white px-3 py-1.5 font-semibold disabled:opacity-40">Previous</button>
-            <span>Page {pagination.current_page} of {pagination.last_page}</span>
-            <button type="button" disabled={page >= pagination.last_page || loading} onClick={() => setPage(page + 1)} className="rounded-md border border-gray-300 bg-white px-3 py-1.5 font-semibold disabled:opacity-40">Next</button>
           </div>
+        )}
+      </div>
+      {/* Count + numbered pages (30 a page) */}
+      {pagination && pagination.total > 0 && (
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-[#62748E]">
+          <span>
+            Showing {(pagination.current_page - 1) * pagination.per_page + 1}–{Math.min(pagination.current_page * pagination.per_page, pagination.total)} of {pagination.total} appointments
+          </span>
+
+          {pagination.last_page > 1 && (
+            <nav className="flex flex-wrap items-center gap-1.5" aria-label="Appointments pages">
+              <button type="button" disabled={page <= 1 || loading} onClick={() => setPage(page - 1)} className="h-9 rounded-md border border-gray-300 bg-white px-3 font-semibold transition hover:border-[var(--primary-color)] hover:text-[var(--primary-color)] disabled:opacity-40">Previous</button>
+              {pageNumbers(pagination.current_page, pagination.last_page).map((n) =>
+                typeof n === "string" ? (
+                  <span key={n} className="px-1 text-[#94A3B8]">…</span>
+                ) : (
+                  <button
+                    key={n}
+                    type="button"
+                    disabled={loading}
+                    aria-current={n === pagination.current_page ? "page" : undefined}
+                    onClick={() => setPage(n)}
+                    className={`h-9 min-w-[36px] rounded-md border px-2 font-semibold transition ${n === pagination.current_page ? "border-[var(--primary-color)] bg-[var(--primary-color)] text-white" : "border-gray-300 bg-white hover:border-[var(--primary-color)] hover:text-[var(--primary-color)]"}`}
+                  >
+                    {n}
+                  </button>
+                )
+              )}
+              <button type="button" disabled={page >= pagination.last_page || loading} onClick={() => setPage(page + 1)} className="h-9 rounded-md border border-gray-300 bg-white px-3 font-semibold transition hover:border-[var(--primary-color)] hover:text-[var(--primary-color)] disabled:opacity-40">Next</button>
+            </nav>
+          )}
         </div>
       )}
     </div>

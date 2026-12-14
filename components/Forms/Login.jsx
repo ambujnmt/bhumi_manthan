@@ -201,7 +201,7 @@ router.push(postLoginRedirect() || "/");
               className="mb-2 text-xs font-semibold uppercase tracking-[2px]"
               style={{ color: "#E87722" }}
             >
-              Bhoomi Manthan
+              Bhumi Manthan
             </p>
 
             <h1

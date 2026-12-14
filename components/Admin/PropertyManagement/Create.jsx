@@ -14,8 +14,8 @@ import CategoryFields from "./CategoryFields";
 import PropertyVideoField, { appendVideo, emptyVideo } from "./PropertyVideoField";
 import PropertySeoFields from "./PropertySeoFields";
 import ReraField, { validateRera } from "./ReraField";
-import CardBadgeField from "./CardBadgeField";
 import ImageSizeNote, { PROPERTY_IMAGE_SIZES } from "./ImageSizeNote";
+import FilePreview from "./FilePreview";
 import {
     TYPE_FIELD_DEFAULTS,
     applyFieldRules,
@@ -77,8 +77,10 @@ const initialImages = {
 // Each "Add More" slot -> sent as gallery_images[]
 const newImageSlot = () => ({ id: Date.now() + Math.random(), file: null });
 
-// "More Images" shows 3 empty slots by default (each can be removed with X)
-const DEFAULT_EXTRA_SLOTS = 3;
+// "More Images": at least 4 required, so 4 boxes by default (extra boxes can be removed with X).
+// Same rule in backend (ManagesProperties::MIN_GALLERY_IMAGES)
+const MIN_GALLERY_IMAGES = 4;
+const DEFAULT_EXTRA_SLOTS = MIN_GALLERY_IMAGES;
 const defaultImageSlots = () => Array.from({ length: DEFAULT_EXTRA_SLOTS }, newImageSlot);
 
 const fieldSections = [
@@ -172,45 +174,6 @@ const inputClass =
 const labelClass = "block text-sm font-medium text-[#283A86]";
 
 // Preview of selected file (same style as Update page); URL freed on change / unmount
-const FilePreview = ({ file, alt, className = "h-32", onRemove }) => {
-    const [url, setUrl] = useState("");
-
-    useEffect(() => {
-        if (!file) {
-            setUrl("");
-            return;
-        }
-
-        const objectUrl = URL.createObjectURL(file);
-        setUrl(objectUrl);
-
-        return () => URL.revokeObjectURL(objectUrl);
-    }, [file]);
-
-    if (!url) return null;
-
-    return (
-        <div className="relative mt-1.5">
-            <img
-                src={url}
-                alt={alt}
-                className={`${className} w-full rounded-lg border border-gray-200 object-cover`}
-            />
-
-            {onRemove && (
-                <button
-                    type="button"
-                    onClick={onRemove}
-                    className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-red-600"
-                    aria-label={`Remove ${alt}`}
-                    title={`Remove ${alt}`}
-                >
-                    <FiX size={14} />
-                </button>
-            )}
-        </div>
-    );
-};
 
 export default function Create() {
     const [form, setForm] = useState(initialForm);
@@ -280,13 +243,26 @@ export default function Create() {
         setExtraImages((previous) => [...previous, newImageSlot()]);
     };
 
+    // Never fewer than 4 boxes
     const removeImageSlot = (id) => {
-        setExtraImages((previous) => previous.filter((slot) => slot.id !== id));
+        setExtraImages((previous) => {
+            const left = previous.filter((slot) => slot.id !== id);
+            return left.length >= MIN_GALLERY_IMAGES ? left : [...left, newImageSlot()];
+        });
     };
+
+    const galleryCount = extraImages.filter((slot) => slot.file).length;
 
     const handleExtraImageChange = (id, file) => {
         setExtraImages((previous) =>
             previous.map((slot) => (slot.id === id ? { ...slot, file } : slot))
+        );
+    };
+
+    // Preview X: remove the chosen picture, keep the box
+    const clearImageSlot = (id) => {
+        setExtraImages((previous) =>
+            previous.map((slot) => (slot.id === id ? { ...slot, file: null, inputKey: (slot.inputKey || 0) + 1 } : slot))
         );
     };
     const handleChange = (event) => {
@@ -352,6 +328,19 @@ export default function Create() {
         showToast(reraError, "error");
         document.getElementById("rera_number")?.scrollIntoView({ behavior: "smooth", block: "center" });
         document.getElementById("rera_number")?.focus({ preventScroll: true });
+        return;
+    }
+
+    if (!images.main_image) {
+        showToast("Main Property Image is required.", "error");
+        document.getElementById("main_image")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+    }
+
+    // At least 4 More Images
+    if (galleryCount < MIN_GALLERY_IMAGES) {
+        showToast(`Please upload at least ${MIN_GALLERY_IMAGES} More Images (${galleryCount} added).`, "error");
+        document.getElementById("more_images_field")?.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
     }
 
@@ -728,9 +717,6 @@ Object.entries(cleanHiddenFields(form, rules)).forEach(([key, value]) => {
                                     />
                                     Premium Luxury Listings
                                 </label>
-
-                                {/* Options from Admin -> Card Badges */}
-                                <CardBadgeField value={form.badge} onChange={handleChange} labelClass={labelClass} inputClass={inputClass} />
                             </div>
                         </section>
 
@@ -780,20 +766,26 @@ Object.entries(cleanHiddenFields(form, rules)).forEach(([key, value]) => {
                             </div>
 
                             {/* Add More Images */}
-                            <div className="mt-6">
-                                <label className={labelClass}>More Images</label>
+                            <div id="more_images_field" className="mt-6">
+                                <label className={labelClass}>
+                                    More Images <span className="text-red-500">*</span>{" "}
+                                    <span className={`text-xs font-semibold ${galleryCount >= MIN_GALLERY_IMAGES ? "text-green-700" : "text-red-500"}`}>
+                                        ({galleryCount}/{MIN_GALLERY_IMAGES} minimum)
+                                    </span>
+                                </label>
                                 <p className="mb-0 mt-1 text-xs text-[#62748E]">
-                                    Recommended: {PROPERTY_IMAGE_SIZES.gallery.width} × {PROPERTY_IMAGE_SIZES.gallery.height} px ({PROPERTY_IMAGE_SIZES.gallery.ratio}) for every image.
+                                    Min {MIN_GALLERY_IMAGES} images · {PROPERTY_IMAGE_SIZES.gallery.width} × {PROPERTY_IMAGE_SIZES.gallery.height} px ({PROPERTY_IMAGE_SIZES.gallery.ratio})
                                 </p>
 
                                 {extraImages.length > 0 && (
-                                    <div className="mt-1.5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                                    <div className="mt-1.5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                                         {extraImages.map((slot, index) => (
                                             <div key={slot.id}>
                                                 <div className="flex items-center justify-between">
                                                     <span className="text-xs text-[#62748E]">
                                                         Image {index + 1}
                                                     </span>
+                                                    {extraImages.length > MIN_GALLERY_IMAGES && (
                                                     <button
                                                         type="button"
                                                         onClick={() => removeImageSlot(slot.id)}
@@ -802,15 +794,19 @@ Object.entries(cleanHiddenFields(form, rules)).forEach(([key, value]) => {
                                                     >
                                                         <FiX size={16} />
                                                     </button>
+                                                    )}
                                                 </div>
 
+                                                {/* Chosen picture shows here */}
                                                 <FilePreview
                                                     file={slot.file}
                                                     alt={`Image ${index + 1}`}
                                                     className="h-28"
+                                                    onRemove={() => clearImageSlot(slot.id)}
                                                 />
 
                                                 <input
+                                                    key={`${slot.id}-${slot.inputKey || 0}`}
                                                     type="file"
                                                     accept="image/*"
                                                     onChange={(event) =>

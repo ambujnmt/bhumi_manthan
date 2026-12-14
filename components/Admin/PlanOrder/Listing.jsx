@@ -426,7 +426,7 @@ export default function Listing() {
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                         <div className="relative">
                             <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" size={15} />
-                            <input
+                            <input autoComplete="off" name="search_query" type="search"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 placeholder="Search order, name, phone..."
@@ -718,7 +718,7 @@ export default function Listing() {
                         </label>
                         <div className="relative mt-1.5">
                             <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" size={15} />
-                            <input
+                            <input name="search_query" type="search"
                                 id="record_user_search"
                                 value={userSearch}
                                 onChange={(e) => setUserSearch(e.target.value)}

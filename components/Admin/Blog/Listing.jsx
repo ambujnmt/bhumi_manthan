@@ -169,8 +169,8 @@ export default function Listing() {
 
             {/* Search + Add */}
             <div className="flex justify-between items-center gap-3 mt-6 mb-4">
-                <input
-                    type="text"
+                <input autoComplete="off" name="search_query"
+                    type="search"
                     placeholder="Search by title, category, author..."
                     value={search}
                     onChange={(e) => {

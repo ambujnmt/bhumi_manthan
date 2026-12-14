@@ -148,8 +148,8 @@ export default function SeoListing({ type }) {
             <PageTitle breadCrumbItems={[{ label: title, active: true }]} title={title} />
 
             <div className="mb-4 mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <input
-                    type="text"
+                <input autoComplete="off" name="search_query"
+                    type="search"
                     aria-label="Search"
                     placeholder="Search by title, URL, meta title..."
                     value={search}

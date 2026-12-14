@@ -1,4 +1,3 @@
-import { Link } from "@heroui/react";
 import NextLink from "next/link";
 import React from "react";
 import {
@@ -214,7 +213,7 @@ export default function BlogDetail({ blog = null, moreBlogs = [] }) {
                     <aside className="lg:sticky lg:top-28">
                         <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
                             {/* Title */}
-                            <div className="flex items-center gap-2 border-b border-gray-100 px-5 py-4">
+                            <div className="flex items-center gap-2 border-b border-gray-100 px-3.5 py-3.5">
                                 <span className="h-5 w-1 rounded-full bg-[var(--primary-color)]" />
                                 <h2 className="mb-0 text-[17px] font-bold text-[var(--text-color1)]">
                                     Article Overview
@@ -223,7 +222,7 @@ export default function BlogDetail({ blog = null, moreBlogs = [] }) {
 
                             {/* Author */}
                             {blog.author_name && (
-                                <div className="flex items-center gap-3 border-b border-gray-100 px-5 py-4">
+                                <div className="flex items-center gap-3 border-b border-gray-100 px-3.5 py-3.5">
                                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--primary-color)] text-[16px] font-bold uppercase text-white">
                                         {String(blog.author_name).trim().charAt(0) || <FaUser size={16} />}
                                     </div>
@@ -238,7 +237,7 @@ export default function BlogDetail({ blog = null, moreBlogs = [] }) {
 
                             {/* Details */}
                             {(blog.published_at || blog.read_time || blog.category) && (
-                                <ul className="mb-0 divide-y divide-gray-100 px-5 py-1 pl-5">
+                                <ul className="mb-0 list-none divide-y divide-gray-100 px-3.5 py-1 !pl-3.5">
                                     {[
                                         blog.published_at && { icon: FaCalendarAlt, label: "Published on", value: formatDate(blog.published_at) },
                                         blog.read_time && { icon: FaClock, label: "Reading time", value: `${blog.read_time} min read` },
@@ -246,7 +245,7 @@ export default function BlogDetail({ blog = null, moreBlogs = [] }) {
                                     ]
                                         .filter(Boolean)
                                         .map(({ icon: Icon, label, value, accent }) => (
-                                            <li key={label} className="flex items-center gap-3 py-3">
+                                            <li key={label} className="flex items-center gap-2.5 py-3">
                                                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[rgba(232,119,34,0.10)] text-[var(--primary-color)]">
                                                     <Icon size={14} />
                                                 </span>
@@ -262,7 +261,7 @@ export default function BlogDetail({ blog = null, moreBlogs = [] }) {
                             )}
 
                             {/* Explore more */}
-                            <div className="border-t border-gray-100 bg-gray-50 px-5 py-4">
+                            <div className="border-t border-gray-100 bg-gray-50 px-3.5 py-3.5">
                                 <p className="mb-3 text-[13px] leading-5 text-[var(--text-color2)]">
                                     Read the latest insights and discover ideas that matter to you.
                                 </p>
@@ -296,56 +295,41 @@ export default function BlogDetail({ blog = null, moreBlogs = [] }) {
                             </span>
                         </div>
 
-                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                        {/* Same card as the home "Real Estate News & Insights" slider */}
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                             {moreBlogs.map((item) => (
-                                <Link
+                                <div
                                     key={item.id}
-                                    href={`/web/blog/${item.slug}`}
-                                    className="group flex h-full flex-col items-stretch overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[var(--primary-color)] hover:shadow-lg"
+                                    className="h-full w-full overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-md"
                                 >
-                                    <div className="relative overflow-hidden">
+                                    {/* Image */}
+                                    <NextLink href={`/web/blog/${item.slug}`}>
                                         <img
-                                            src={
-                                                item.image ||
-                                                "/assets/img/blog-img1.png"
-                                            }
+                                            src={item.image || "/assets/img/blog-img1.png"}
                                             alt={item.title || "Related blog"}
-                                            className="h-48 w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                            className="h-44 w-full object-cover"
                                         />
+                                    </NextLink>
 
-                                        {item.category && (
-                                            <span
-                                                className="absolute left-4 top-4 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider"
-                                                style={{
-                                                    backgroundColor:
-                                                        "rgba(255,255,255,0.95)",
-                                                    color: "var(--primary-color)",
-                                                }}
-                                            >
-                                                {item.category}
-                                            </span>
-                                        )}
-                                    </div>
+                                    {/* Content */}
+                                    <div className="p-4">
+                                        <div className="flex items-center justify-between text-[11px] text-[var(--text-color2)]">
+                                            <span>{formatDate(item.published_at)}</span>
+                                            {item.read_time && <span>{item.read_time} min read</span>}
+                                        </div>
 
-                                    <div className="flex flex-1 flex-col p-5">
-                                        <p className="text-xs text-[var(--text-color2)]">
-                                            {formatDate(item.published_at)}
-                                        </p>
-
-                                        <h3 className="mt-2 line-clamp-2 text-lg font-bold leading-snug text-[var(--text-color1)] transition-colors group-hover:text-[var(--primary-color)]">
+                                        <h3 className="mt-2 line-clamp-1 text-[18px] font-bold leading-snug text-[var(--text-color1)]">
                                             {item.title}
                                         </h3>
 
-                                        <div className="mt-auto flex items-center justify-between pt-5">
-                                            <span className="text-sm font-semibold text-[var(--primary-color)]">
-                                                Read Article
-                                            </span>
-                                            <span className="flex h-9 w-9 items-center justify-center rounded-full transition-colors group-hover:bg-[var(--primary-color)] group-hover:text-white">
-                                                <FaArrowRight size={14} />
-                                            </span>
-                                        </div>
+                                        <NextLink
+                                            href={`/web/blog/${item.slug}`}
+                                            className="mt-3 flex items-center gap-1.5 text-[13px] font-semibold text-[var(--primary-color)] no-underline transition-all hover:gap-2.5 hover:no-underline"
+                                        >
+                                            Read More <FaArrowRight size={12} />
+                                        </NextLink>
                                     </div>
-                                </Link>
+                                </div>
                             ))}
                         </div>
                     </div>

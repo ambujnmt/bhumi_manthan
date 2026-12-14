@@ -10,7 +10,7 @@ export default function AdminChat() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useSidebarCollapsed();
 
   return (
-       <PrivateRoute allowedRoles={["super_admin"]} blockSeoOnly>
+       <PrivateRoute allowedRoles={["super_admin"]} permission="chat.view">
       <div className="flex h-screen overflow-hidden">
 
         {/* Overlay for mobile */}

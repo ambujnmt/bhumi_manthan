@@ -196,7 +196,8 @@ export async function createProperty(formData) {
 export const getAdminProperties = async (deleted = false) => {
   const token = Cookies.get("accessToken") || Cookies.get("token");
 
-  const response = await fetch(`${BASE_URL}admin/properties/all${deleted ? "?deleted=1" : ""}`, {
+  // compact=1: list cards only (no description / SEO text / gallery) -> faster load
+  const response = await fetch(`${BASE_URL}admin/properties/all?compact=1${deleted ? "&deleted=1" : ""}`, {
     method: "GET",
     headers: {
       "Content-Type": "application/json",
@@ -1044,13 +1045,16 @@ export const saveAd = async (formData, id = null) => {
 // Cities that have buyers (profile city + property activity), with counts
 export const getBuyerCities = () => adminJsonRequest("buyers/cities");
 
-// Downloads the buyers CSV. params: { user_id } | { city } | {} (all buyers)
-// params: { city?, user_id?, format?: "csv" | "xlsx" (Excel) }
+// Downloads the buyers CSV. params: { user_id } | { city } | { cities: [] } | {} (all buyers)
+// params: { city?, cities?, user_id?, format?: "csv" | "xlsx" (Excel) }
 export const downloadBuyersCsv = async (params = {}) => {
   const token = Cookies.get("accessToken") || Cookies.get("token");
-  const query = new URLSearchParams(
-    Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== "")
-  ).toString();
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (Array.isArray(value)) value.forEach((item) => search.append(`${key}[]`, item));
+    else if (value !== undefined && value !== null && value !== "") search.append(key, value);
+  });
+  const query = search.toString();
 
   const response = await fetch(`${BASE_URL}admin/buyers/export${query ? `?${query}` : ""}`, {
     method: "GET",
@@ -1072,6 +1076,8 @@ export const downloadBuyersCsv = async (params = {}) => {
     "buyers",
     params.user_id && String(params.user_id),
     params.city && slug(params.city),
+    params.cities?.length === 1 && slug(params.cities[0]),
+    params.cities?.length > 1 && `${params.cities.length}-cities`,
     new Date().toISOString().slice(0, 10),
   ].filter(Boolean).join("-") + (params.format === "xlsx" ? ".xlsx" : ".csv");
 
@@ -1108,6 +1114,54 @@ export const recordPlanPayment = (payload) => adminJsonRequest("plan-orders/add"
 export const markPlanOrderPaid = (id, payload) => adminJsonRequest(`plan-orders/mark-paid/${id}`, "POST", payload);
 
 export const cancelAdminPlanOrder = (id, payload = {}) => adminJsonRequest(`plan-orders/cancel/${id}`, "POST", payload);
+
+// bhumi-admin-featured-agents (home "Top Rated Sellers & Brokers": paid featured slots)
+// status: live | scheduled | pending | paused | expired | cancelled
+export const getFeaturedAgents = (status = "") =>
+  adminJsonRequest(`featured-agents/all${status ? `?status=${encodeURIComponent(status)}` : ""}`);
+
+export const getFeaturedAgentOptions = () => adminJsonRequest("featured-agents/options");
+
+// { agent_key, starts_at, ends_at, amount, sort_order?, admin_note?, payment_received, payment_method?, payment_reference?, paid_at? }
+export const addFeaturedAgent = (payload) => adminJsonRequest("featured-agents/add", "POST", payload);
+
+// { starts_at, ends_at, sort_order?, amount? (pending only), admin_note? }
+export const updateFeaturedAgent = (id, payload) => adminJsonRequest(`featured-agents/update/${id}`, "POST", payload);
+
+// { payment_method, payment_reference?, paid_at?, admin_note? }
+export const markFeaturedAgentPaid = (id, payload) => adminJsonRequest(`featured-agents/mark-paid/${id}`, "POST", payload);
+
+export const cancelFeaturedAgent = (id, payload = {}) => adminJsonRequest(`featured-agents/cancel/${id}`, "POST", payload);
+
+// Pause / resume a paid slot
+// Renew a paid booking: { starts_at, ends_at, amount, payment_method, payment_reference?, paid_at?, admin_note? }
+export const renewFeaturedAgent = (id, payload) => adminJsonRequest(`featured-agents/renew/${id}`, "POST", payload);
+
+export const toggleFeaturedAgent = (id) => adminJsonRequest(`featured-agents/toggle/${id}`, "POST");
+
+export const deleteFeaturedAgent = (id) => adminJsonRequest(`featured-agents/delete/${id}`, "DELETE");
+
+// { mode: auto | featured_first | featured_only, price_per_month }
+export const saveFeaturedAgentSettings = (payload) => adminJsonRequest("featured-agents/settings", "POST", payload);
+
+// Featured Requests (sellers / brokers asking to be featured)
+// status: pending | approved | rejected | withdrawn | all
+export const getFeaturedRequests = (status = "pending") =>
+  adminJsonRequest(`featured-requests/all?status=${encodeURIComponent(status)}`);
+
+// { starts_at, ends_at, amount, sort_order?, admin_note?, payment_received, payment_method?, payment_reference?, paid_at? }
+export const approveFeaturedRequest = (id, payload) => adminJsonRequest(`featured-requests/approve/${id}`, "POST", payload);
+
+// { admin_note } (reason, shown to the seller / broker)
+export const rejectFeaturedRequest = (id, payload) => adminJsonRequest(`featured-requests/reject/${id}`, "POST", payload);
+
+// Seller / broker panel "Get Featured"
+export const getMyFeatured = () => adminJsonRequest("my-featured");
+
+// { starts_at, days: 30 | 90 | 180 | 365, note? }
+export const sendFeaturedRequest = (payload) => adminJsonRequest("my-featured/request", "POST", payload);
+
+export const withdrawFeaturedRequest = (id) => adminJsonRequest(`my-featured/withdraw/${id}`, "POST");
 
 // bhumi-admin-property-requests (seller / broker properties waiting for approval)
 // status: pending | changes_requested | rejected | approved
@@ -1189,6 +1243,18 @@ const userJsonRequest = async (path, method = "GET") => {
 };
 
 export const getMyNotifications = (limit = 20) => userJsonRequest(`notifications?limit=${limit}`);
+
+// bhumi-broadcasts (admin: message + properties to sellers / brokers / buyers / subscribers)
+export const getBroadcasts = () => adminJsonRequest("broadcasts/all");
+
+export const searchBroadcastProperties = (search = "") =>
+  adminJsonRequest(`broadcasts/properties?search=${encodeURIComponent(search)}`);
+
+export const sendBroadcast = (payload) => adminJsonRequest("broadcasts/send", "POST", payload);
+
+export const sendBroadcastTest = (payload) => adminJsonRequest("broadcasts/test", "POST", payload);
+
+export const deleteBroadcast = (id) => adminJsonRequest(`broadcasts/delete/${id}`, "DELETE");
 
 export const markNotificationRead = (id) => userJsonRequest(`notifications/read/${id}`, "POST");
 
@@ -1285,20 +1351,15 @@ export const downloadLeadSales = async (params = {}) => {
   return fileName;
 };
 
-// bhumi-admin-property-trash: restore a deleted property / delete it for good
-export const restoreProperty = (propertyId) => adminJsonRequest(`properties/restore/${propertyId}`, "POST");
-
-export const permanentDeleteProperty = (propertyId) => adminJsonRequest(`properties/permanent-delete/${propertyId}`, "DELETE");
-
-// bhumi-admin-leads-export: CSV / Excel with the Leads page filters
-// params: { format: "csv" | "xlsx", type, status, period: today|month|year|custom, from, to, q }
-export const downloadLeads = async (params = {}) => {
+// bhumi-admin-subscribers-export: CSV / Excel of newsletter subscribers
+// params: { format: "csv" | "xlsx", q }
+export const downloadSubscribers = async (params = {}) => {
   const token = Cookies.get("accessToken") || Cookies.get("token");
   const query = new URLSearchParams(
-    Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== "" && value !== "all")
+    Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== "")
   ).toString();
 
-  const response = await fetch(`${BASE_URL}admin/leads/export${query ? `?${query}` : ""}`, {
+  const response = await fetch(`${BASE_URL}admin/subscribers/export${query ? `?${query}` : ""}`, {
     method: "GET",
     headers: {
       Accept: "text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/json",
@@ -1312,7 +1373,7 @@ export const downloadLeads = async (params = {}) => {
     throw new Error(data.message || "Download failed. Please try again.");
   }
 
-  const fileName = `leads${params.period && params.period !== "all" ? `-${params.period}` : ""}-${new Date().toISOString().slice(0, 10)}.${params.format === "xlsx" ? "xlsx" : "csv"}`;
+  const fileName = `subscribers-${new Date().toISOString().slice(0, 10)}.${params.format === "xlsx" ? "xlsx" : "csv"}`;
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
 
@@ -1325,6 +1386,70 @@ export const downloadLeads = async (params = {}) => {
 
   return fileName;
 };
+
+// bhumi-admin-property-trash: restore a deleted property / delete it for good
+export const restoreProperty = (propertyId) => adminJsonRequest(`properties/restore/${propertyId}`, "POST");
+
+export const permanentDeleteProperty = (propertyId) => adminJsonRequest(`properties/permanent-delete/${propertyId}`, "DELETE");
+
+// bhumi-admin-leads-export: CSV / Excel with the Leads page filters
+// params: { format: "csv" | "xlsx", type, status, period: today|month|year|custom, from, to, q,
+//   state, city, category, property_type, listing_type, unique,
+//   selling: sold_to_id | sold_to_name, sold_to_phone, sale_amount, sale_note;  export_id = download a sold file again }
+// fileLabel: buyer name for the file name
+export const downloadLeads = async (params = {}, fileLabel = "") => {
+  const token = Cookies.get("accessToken") || Cookies.get("token");
+  const clean = Object.fromEntries(
+    Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== "" && value !== "all")
+  );
+  const headers = {
+    Accept: "text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/json",
+    Authorization: `Bearer ${token}`,
+  };
+
+  // lead_ids (exact leads shown on the page) -> POST body (too many for a URL); else GET with filters
+  const response = Array.isArray(clean.lead_ids)
+    ? await fetch(`${BASE_URL}admin/leads/export`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify(clean),
+      cache: "no-store",
+    })
+    : await fetch(`${BASE_URL}admin/leads/export?${new URLSearchParams(clean).toString()}`, {
+      method: "GET",
+      headers,
+      cache: "no-store",
+    });
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.message || "Download failed. Please try again.");
+  }
+
+  // Server name when readable (sold file: leads-rahul-estates-LD-20261210-0003.xlsx), else built here
+  const serverName = /filename="?([^";]+)"?/i.exec(response.headers.get("Content-Disposition") || "")?.[1];
+  const buyerSlug = String(fileLabel || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  const fileName =
+    serverName ||
+    `leads${buyerSlug ? `-${buyerSlug}` : params.period && params.period !== "all" ? `-${params.period}` : ""}-${new Date().toISOString().slice(0, 10)}.${params.format === "xlsx" ? "xlsx" : "csv"}`;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+
+  return fileName;
+};
+
+// Leads data sold as downloads (who got which leads)
+export const getLeadExports = () => adminJsonRequest("leads/exports");
+
+// Delete one "data sold" record (the leads stay)
+export const deleteLeadExport = (id) => adminJsonRequest(`leads/exports/${id}`, "DELETE");
 
 // bhumi-admin-property-badges (Card Badge master)
 export const getAdminPropertyBadges = () => adminJsonRequest("property-badges/all");

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import NextLink from "next/link";
-import { FiBriefcase, FiClock, FiCrosshair, FiHash, FiHome, FiMap, FiMapPin, FiPlus, FiSearch, FiX } from "react-icons/fi";
+import { FiBriefcase, FiClock, FiCrosshair, FiHash, FiHome, FiMap, FiMapPin, FiPlus, FiRotateCcw, FiSearch, FiX } from "react-icons/fi";
 import SearchableSelect from "../../Admin/PropertyManagement/SearchableSelect";
 import { detectLocation, getNearMe, getSearchAutocomplete, getSearchSuggest, getSimilarLocalities, lookupPropertyById } from "../../../utils/fetchApi";
 import { showToast } from "../../../store/toast";
@@ -10,6 +10,7 @@ import { useRouter } from "next/router";
 import useSearchFilters, {
     EMPTY_FILTERS,
     SEARCH_PATH,
+    countActiveFilters,
     filtersToQuery,
     readSessionCache,
     resolveTab,
@@ -101,6 +102,69 @@ export default function SearchBar({ mode = "page", footer = null }) {
             router.push({ pathname: SEARCH_PATH, query: filtersToQuery({ ...EMPTY_FILTERS, ...next }) });
         } else {
             resetFilters(next);
+        }
+    };
+
+    // Text still in the box (not picked from the list), e.g. "Buy flats in Noida"
+    const [pendingText, setPendingText] = useState("");
+
+    // Reset Filters (search page, next to Search): city, localities, text and all sidebar filters go;
+    // the tab (Residential / Commercial / Rental) stays
+    const canReset =
+        !isHome &&
+        Boolean(
+            countActiveFilters(filters) || filters.city || filters.localities.length || filters.q ||
+            (filters.sort && filters.sort !== "newest") || city || localities.length || q || pendingText
+        );
+    const resetAll = () => {
+        setCity("");
+        setLocalities([]);
+        setQ("");
+        setPendingText("");
+        setClearTextKey((k) => k + 1);
+        resetFilters({ type: filters.type });
+    };
+    const [clearTextKey, setClearTextKey] = useState(0);
+    const [resolving, setResolving] = useState(false);
+
+    // Typed sentence + Enter / Search (like 99acres): "buy flats in noida", "sale for noida",
+    // "2 bhk rent sector 62", "villa under 1 cr" -> best ready search (most properties first);
+    // nothing understood -> locality of the chosen city, or a text search
+    const searchTyped = async (text, known = null) => {
+        const value = String(text || "").trim();
+
+        if (!value) {
+            search();
+            return;
+        }
+
+        let searches = known;
+
+        if (!searches) {
+            setResolving(true);
+            try {
+                const data = await getSearchAutocomplete({ q: value, city, type, limit: 6 });
+                searches = data?.searches || [];
+            } catch {
+                searches = [];
+            } finally {
+                setResolving(false);
+            }
+        }
+
+        setPendingText("");
+        setClearTextKey((k) => k + 1);
+
+        const best = searches.find((s) => s.properties_count > 0) || searches[0];
+
+        if (best) {
+            applySmartSearch(best.filters);
+        } else if (city) {
+            setLocalities([...localities, value]);
+            runSearch({ type, city, localities: [...localities, value], q });
+        } else {
+            setQ(value);
+            runSearch({ type, city, localities, q: value });
         }
     };
 
@@ -246,18 +310,35 @@ export default function SearchBar({ mode = "page", footer = null }) {
                     onEnter={search}
                     onRecent={applyRecent}
                     onSmartSearch={applySmartSearch}
+                    onTypedSearch={searchTyped}
+                    onTextChange={setPendingText}
+                    clearTextKey={clearTextKey}
                     onUseLocation={applyCurrentLocation}
                     locating={locating}
                 />
 
                 <button
                     type="button"
-                    onClick={search}
-                    className="flex w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#E87722] px-8 h-[50px] text-sm font-semibold text-white transition hover:bg-[#cf681b] lg:w-auto"
+                    onClick={() => searchTyped(pendingText)}
+                    disabled={resolving}
+                    className="flex w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#E87722] px-8 h-[50px] text-sm font-semibold text-white transition hover:bg-[#cf681b] disabled:opacity-70 lg:w-auto"
                 >
                     <FiSearch className="h-4 w-4" />
                     Search
                 </button>
+
+                {!isHome && (
+                    <button
+                        type="button"
+                        onClick={resetAll}
+                        disabled={!canReset}
+                        title={canReset ? "Remove all filters" : "No filters applied"}
+                        className="flex w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-[#E87722] bg-white px-[20px] h-[50px] text-sm font-semibold text-[#E87722] transition hover:bg-[#E87722] hover:text-white disabled:cursor-not-allowed disabled:border-gray-200 disabled:text-gray-400 disabled:hover:bg-white lg:w-auto"
+                    >
+                        <FiRotateCcw className="h-4 w-4" />
+                        Reset Filters
+                    </button>
+                )}
             </div>
 
             <SimilarLocalities
@@ -351,7 +432,7 @@ const SEARCH_HINTS = [
 const HINT_DEFAULT_CITY = "Noida";
 const HINT_INTERVAL_MS = 2500;
 
-function LocalityPicker({ city, type, localities, q, cities = [], onCity, onLocalities, onQ, onEnter, onRecent, onSmartSearch, onUseLocation, locating }) {
+function LocalityPicker({ city, type, localities, q, cities = [], onCity, onLocalities, onQ, onEnter, onRecent, onSmartSearch, onTypedSearch, onTextChange, clearTextKey = 0, onUseLocation, locating }) {
     const router = useRouter();
     const [text, setText] = useState("");
     const [open, setOpen] = useState(false);
@@ -364,6 +445,18 @@ function LocalityPicker({ city, type, localities, q, cities = [], onCity, onLoca
     const inputRef = useRef(null);
     const listId = useId();
     const typed = text.trim();
+
+    // Parent's Search button needs the typed text; parent clears the box after a typed search
+    useEffect(() => {
+        onTextChange?.(text);
+    }, [text, onTextChange]);
+
+    useEffect(() => {
+        if (clearTextKey) {
+            setText("");
+            setOpen(false);
+        }
+    }, [clearTextKey]);
 
     // Recent searches (this browser) each time the box opens
     useEffect(() => {
@@ -527,10 +620,11 @@ function LocalityPicker({ city, type, localities, q, cities = [], onCity, onLoca
             if (open && activeIndex >= 0 && items[activeIndex]) {
                 pick(items[activeIndex]);
             } else if (typed) {
-                // typed name not in list -> locality of the city, or a text search without city
-                if (city) onLocalities([...localities, typed]);
-                else onQ(typed);
-                setText("");
+                // Sentence like "buy flats in noida" -> best ready search; else locality / text search.
+                // Suggestions already loaded for this text -> used as they are (no second request)
+                setOpen(false);
+                const known = (result.query || "").trim().toLowerCase() === typed.toLowerCase() ? result.searches || [] : null;
+                onTypedSearch(typed, known);
             } else {
                 setOpen(false);
                 onEnter();

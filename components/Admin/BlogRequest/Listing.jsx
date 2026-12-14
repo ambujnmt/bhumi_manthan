@@ -271,8 +271,8 @@ export default function Listing() {
                     size={16}
                     className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
                 />
-                <input
-                    type="text"
+                <input autoComplete="off" name="search_query"
+                    type="search"
                     placeholder="Search by title, category, author, seller..."
                     value={search}
                     onChange={(e) => {
