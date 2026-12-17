@@ -5,7 +5,7 @@ import { FiMapPin } from "react-icons/fi";
 import { formatPropertyPrice, imageFallback } from "../../../utils/formatPrice";
 import { cardSpecs, priceInfo, propertyTypeLabel } from "./PropertySpecs";
 import WishlistButton from "../../Common/WishlistButton";
-import PropertyCardBadge from "../../Common/PropertyCardBadge";
+import { ListingTypeBadge } from "../../Common/PropertyCardBadge";
 
 // Same card as home "Featured Properties"
 export default function SimilarProperties({ properties = [] }) {
@@ -42,21 +42,16 @@ export default function SimilarProperties({ properties = [] }) {
                                             decoding="async"
                                             className="w-full h-48 object-cover bg-gray-100"
                                         />
-                                        {/* Admin "Card Badge": None = no badge */}
-                                        <PropertyCardBadge property={property} className="absolute left-[10px] top-[10px] max-w-[60%]" />
+                                        {/* Listing type (For Sale / Rent / Lease), same as the search page cards */}
+                                        <ListingTypeBadge property={property} className="absolute left-[10px] top-[10px] max-w-[60%]" />
                                         <WishlistButton propertyId={property.id} className="absolute top-[10px] right-[10px]" />
                                     </div>
                                     <div className="flex flex-1 flex-col px-3 pb-3 pt-2.5">
-                                        {/* Type: "Shop" / "PG" / "3 BHK Apartment" (+ For Rent / Lease) */}
+                                        {/* Type: "Shop" / "PG" / "3 BHK Apartment" */}
                                         <div className="mb-0.5 flex items-center justify-between gap-2">
                                             <span className="line-clamp-1 text-[12px] font-semibold text-[var(--primary-color)]">
                                                 {propertyTypeLabel(property)}
                                             </span>
-                                            {property.listing_type && property.listing_type !== "Sale" && (
-                                                <span className="shrink-0 rounded bg-[#EEF4FB] px-1.5 py-[1px] text-[10px] font-semibold text-[var(--secondary-color)]">
-                                                    For {property.listing_type}
-                                                </span>
-                                            )}
                                         </div>
                                         <h3 className="mb-0 text-[16px] font-semibold leading-snug text-[var(--text-color1)] line-clamp-1">{property.title}</h3>
                                         <p className="mb-0 mt-1 flex items-center text-[12px] text-[var(--text-color2)]">

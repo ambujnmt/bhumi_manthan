@@ -16,7 +16,9 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import Toast from "../components/Toast";
 import NextApp from "next/app";
 import MetaTags from "../components/Head/MetaTags";
-import { loadPageSeo, pageSeoFor } from "../utils/pageSeo";
+import { loadPageSeo, pageSeoFor, primePageSeo } from "../utils/pageSeo";
+import usePrefetchLinks from "../utils/usePrefetchLinks";
+import RouteProgress from "../components/Common/RouteProgress";
 
 
 const Snackbar = dynamic(() => import('@/components/utils/Snackbar'), { ssr: false });
@@ -56,6 +58,11 @@ function App({ Component, pageProps, websiteData, pageSeo }) {
 
   const router = useRouter();
 
+  // Page code starts loading on link hover / touch, before the click
+  usePrefetchLinks(router);
+
+  primePageSeo(pageSeo);
+
   // Admin -> SEO -> Page SEO text of this page (home, search, events, pricing ...)
   const seo = pageSeoFor(pageSeo, router.pathname);
 
@@ -79,6 +86,7 @@ function App({ Component, pageProps, websiteData, pageSeo }) {
             <RoleAwareProviders>
               <DefaultLayout websiteData={websiteData}>
                  <Toast />
+                 <RouteProgress />
               {seo && <MetaTags title={seo.title} description={seo.description} keywords={seo.keywords} />}
               {getLayout(<Component {...pageProps} />)}
               {/* The only login screen: popup on every page (opens itself on home only) */}

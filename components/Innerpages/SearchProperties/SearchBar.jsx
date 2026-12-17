@@ -108,21 +108,23 @@ export default function SearchBar({ mode = "page", footer = null }) {
     // Text still in the box (not picked from the list), e.g. "Buy flats in Noida"
     const [pendingText, setPendingText] = useState("");
 
-    // Reset Filters (search page, next to Search): city, localities, text and all sidebar filters go;
-    // the tab (Residential / Commercial / Rental) stays
-    const canReset =
-        !isHome &&
-        Boolean(
-            countActiveFilters(filters) || filters.city || filters.localities.length || filters.q ||
-            (filters.sort && filters.sort !== "newest") || city || localities.length || q || pendingText
-        );
+    // Reset Filters (next to Search): city, localities and text go, on the search page all
+    // sidebar filters too; the tab (Residential / Commercial / Rental) stays
+    const hasDraft = Boolean(city || localities.length || q || pendingText);
+    const hasUrlFilters = Boolean(
+        countActiveFilters(filters) || filters.city || filters.localities.length || filters.q ||
+        (filters.sort && filters.sort !== "newest")
+    );
+    const canReset = hasDraft || (!isHome && hasUrlFilters);
     const resetAll = () => {
         setCity("");
         setLocalities([]);
         setQ("");
         setPendingText("");
         setClearTextKey((k) => k + 1);
-        resetFilters({ type: filters.type });
+
+        // Home: only the form is cleared, no page change
+        if (!isHome) resetFilters({ type: filters.type });
     };
     const [clearTextKey, setClearTextKey] = useState(0);
     const [resolving, setResolving] = useState(false);
@@ -327,18 +329,17 @@ export default function SearchBar({ mode = "page", footer = null }) {
                     Search
                 </button>
 
-                {!isHome && (
-                    <button
-                        type="button"
-                        onClick={resetAll}
-                        disabled={!canReset}
-                        title={canReset ? "Remove all filters" : "No filters applied"}
-                        className="flex w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-[#E87722] bg-white px-[20px] h-[50px] text-sm font-semibold text-[#E87722] transition hover:bg-[#E87722] hover:text-white disabled:cursor-not-allowed disabled:border-gray-200 disabled:text-gray-400 disabled:hover:bg-white lg:w-auto"
-                    >
-                        <FiRotateCcw className="h-4 w-4" />
-                        Reset Filters
-                    </button>
-                )}
+                {/* bg-[#fff], not bg-white: Bootstrap's .bg-white is !important and would block the orange hover */}
+                <button
+                    type="button"
+                    onClick={resetAll}
+                    disabled={!canReset}
+                    title={canReset ? "Remove all filters" : "No filters applied"}
+                    className="flex w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-[#E87722] bg-[#fff] px-[20px] h-[50px] text-sm font-semibold text-[#E87722] transition hover:bg-[#E87722] hover:text-white disabled:cursor-not-allowed disabled:border-gray-200 disabled:text-gray-400 disabled:hover:bg-white lg:w-auto"
+                >
+                    <FiRotateCcw className="h-4 w-4" />
+                    Reset Filters
+                </button>
             </div>
 
             <SimilarLocalities

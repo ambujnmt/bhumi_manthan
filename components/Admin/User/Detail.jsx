@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import MemberIdBadge from "../../Common/MemberIdBadge";
 import PageTitle from "../../Breadcrumb/PageTitle";
 import { Spinner } from "@heroui/react";
 import { useRouter } from "next/router";
@@ -131,6 +132,8 @@ export default function Detail() {
                       <p className="text-sm text-gray-500 mt-1 break-all">
                         {user.email || "-"}
                       </p>
+
+                      <MemberIdBadge memberId={user.member_id} label="ID" className="mt-2" />
                     </div>
                   </div>
 

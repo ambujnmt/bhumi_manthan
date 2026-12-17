@@ -820,6 +820,7 @@ export default function Update() {
                                                             }))
                                                         }
                                                         placeholder="Enter property description"
+                                                        plainPaste
                                                     />
                                                 </div>
                                             ) : field.type === "select" ? (

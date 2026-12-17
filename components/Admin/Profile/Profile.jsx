@@ -9,6 +9,7 @@ import { useUser } from "../../../context/UserContext";
 import { showToast } from "../../../store/toast";
 import MyPlanCard from "./MyPlanCard";
 import ProfilePhotoEditor from "../../Common/ProfilePhotoEditor";
+import MemberIdBadge from "../../Common/MemberIdBadge";
 import BusinessDetailsCard from "../../Common/BusinessDetailsCard";
 
 // Same module keys as backend AdminRole::MODULES
@@ -397,6 +398,8 @@ export default function Profile() {
                       <span className="rounded-lg bg-[#001737] px-2.5 py-1 text-xs font-semibold text-white">
                         {formatRole(profile.role)}
                       </span>
+
+                      <MemberIdBadge memberId={profile.member_id} label="ID" className="py-1" />
 
                       {profile.admin_role && (
                         <span className="flex items-center gap-1 rounded-lg bg-orange-50 px-2.5 py-1 text-xs font-semibold text-[#E87722]">

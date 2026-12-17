@@ -21,6 +21,7 @@ import StrongPasswordInput, { passwordIssue } from "../StrongPasswordInput";
 import DetailModal from "./DetailModal";
 import UserUpdate from "./Update";
 import ModerationModal from "./ModerationModal";
+import MemberIdBadge from "../../Common/MemberIdBadge";
 import { FaBan, FaLock, FaLockOpen, FaTrashRestore } from "react-icons/fa";
 
 // Seller / broker / customer can be blocked (temporary) or banned (permanent)
@@ -263,12 +264,14 @@ useEffect(() => {
 const filteredUsers = useMemo(() => {
     const userList = (Array.isArray(users) ? users : []).filter(activeTab.match);
 
-    if (!search) return userList;
+    const term = search.trim().toLowerCase();
+
+    if (!term) return userList;
 
     return userList.filter((u) =>
-        `${u?.name ?? ""} ${u?.email ?? ""} ${u?.role ?? ""} ${u?.admin_role ?? ""}`
+        `${u?.member_id ?? ""} ${u?.name ?? ""} ${u?.email ?? ""} ${u?.role ?? ""} ${u?.admin_role ?? ""}`
             .toLowerCase()
-            .includes(search.toLowerCase())
+            .includes(term)
     );
 }, [users, search, activeTab]);
 
@@ -526,7 +529,7 @@ const handleDeleteConfirm = async () => {
             <div className="mt-4 mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <input autoComplete="off" name="search_query"
                     type="search"
-                    placeholder="Search by name or email..."
+                    placeholder={tab === "team" ? "Search by ID, name or email..." : "Search by name or email..."}
                     value={search}
                     onChange={(e) => {
                         setSearch(e.target.value);
@@ -616,7 +619,10 @@ const handleDeleteConfirm = async () => {
                                                         {(user.name || user.email || "?").trim().charAt(0)}
                                                     </span>
                                                     <div className="min-w-0 leading-tight">
-                                                        <p className="mb-0 font-medium text-[#1A1F36]">{user.name || "-"}</p>
+                                                        <p className="mb-0 flex items-center gap-1.5 font-medium text-[#1A1F36]">
+                                                            {user.name || "-"}
+                                                            <MemberIdBadge memberId={user.member_id} />
+                                                        </p>
                                                         <p className="mb-0 mt-0.5 max-w-[280px] truncate text-xs text-[#62748E]" title={user.email}>
                                                             {user.email || "-"}
                                                         </p>

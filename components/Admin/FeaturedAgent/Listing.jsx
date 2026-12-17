@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Spinner } from "@heroui/react";
-import { FiCheck, FiClock, FiEdit2, FiPause, FiPlay, FiPlus, FiRefreshCw, FiSearch, FiTrash2, FiX } from "react-icons/fi";
+import { FiCheck, FiClock, FiEdit2, FiMapPin, FiPause, FiPlay, FiPlus, FiRefreshCw, FiSearch, FiTrash2, FiX } from "react-icons/fi";
 import { FaCalendarAlt, FaClock, FaCrown, FaExclamationTriangle, FaHome, FaRupeeSign, FaStar } from "react-icons/fa";
 import PageTitle from "../../Breadcrumb/PageTitle";
 import Tmodal from "../../Tmodal/Tmodal";
@@ -183,7 +183,7 @@ export default function Listing() {
                 (slot) =>
                     (!tab || slot.status === tab) &&
                     (!term ||
-                        [slot.order_no, slot.agent?.name, slot.agent?.phone, slot.agent?.email, slot.payment_reference]
+                        [slot.order_no, slot.agent?.name, slot.agent?.phone, slot.agent?.email, slot.payment_reference, ...(slot.agent?.cities || [])]
                             .some((value) => String(value || "").toLowerCase().includes(term)))
             ),
         [slots, tab, term]
@@ -684,7 +684,7 @@ export default function Listing() {
                             <input autoComplete="off" name="search_query" type="search"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Search name, phone, slot no..."
+                                placeholder="Search name, phone, city, slot no..."
                                 className="h-10 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-sm outline-none focus:border-[#E87722] focus:ring-2 focus:ring-orange-100 sm:w-72"
                             />
                         </div>
@@ -764,6 +764,13 @@ export default function Listing() {
                                                     </p>
                                                     <p className="mb-0 truncate text-xs text-[#62748E]">
                                                         {[agent.phone, agent.email].filter(Boolean).join(" · ") || "-"}
+                                                    </p>
+                                                    {/* Location: cities of their properties */}
+                                                    <p className="mb-0 mt-0.5 flex items-center gap-1 text-xs text-[#62748E]">
+                                                        <FiMapPin className="shrink-0 text-[#E87722]" size={12} aria-hidden="true" />
+                                                        <span className="truncate" title={(agent.cities || []).join(", ")}>
+                                                            {(agent.cities || []).join(", ") || "Location not available"}
+                                                        </span>
                                                     </p>
                                                 </div>
                                             </div>

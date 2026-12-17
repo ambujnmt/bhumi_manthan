@@ -5,6 +5,7 @@ import { Spinner } from "@heroui/react";
 import { FaUserShield } from "react-icons/fa";
 import { FiMail, FiPhone, FiCalendar, FiClock } from "react-icons/fi";
 import Tmodal from "../../Tmodal/Tmodal";
+import MemberIdBadge from "../../Common/MemberIdBadge";
 import { getUserDetail } from "../../../utils/adminFetchApi";
 
 const formatDate = (date) =>
@@ -90,6 +91,7 @@ export default function DetailModal({ user: rowUser, onClose }) {
                                 <span className="rounded-lg bg-[#001737] px-2 py-0.5 text-xs font-semibold text-white">
                                     {formatRole(user.role)}
                                 </span>
+                                <MemberIdBadge memberId={user.member_id} label="ID" />
                                 {user.admin_role && (
                                     <span className="flex items-center gap-1 rounded-lg bg-orange-50 px-2 py-0.5 text-xs font-semibold text-[#E87722]">
                                         <FaUserShield size={11} />
