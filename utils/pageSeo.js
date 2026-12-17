@@ -27,9 +27,18 @@ const fetchPageSeo = async () => {
 };
 
 /**
+ * Browser: keep the list that came with the first HTML, so the first click does not wait for the API.
+ */
+export const primePageSeo = (pages) => {
+  if (typeof window === "undefined" || cached || !pages) return;
+
+  cached = { pages, time: Date.now() };
+};
+
+/**
  * Page SEO list, cached for a minute.
  * Server: waits for a fresh list when the cache is old (crawlers get current text).
- * Browser: answers from cache at once and refreshes in the background (navigation stays instant).
+ * Browser: never waits, answers from cache and refreshes in the background (navigation stays instant).
  */
 export const loadPageSeo = async () => {
   const fresh = cached && Date.now() - cached.time < CACHE_MS;
@@ -38,7 +47,7 @@ export const loadPageSeo = async () => {
 
   if (!pending) pending = fetchPageSeo();
 
-  if (typeof window !== "undefined" && cached) return cached.pages;
+  if (typeof window !== "undefined") return cached?.pages || null;
 
   return pending;
 };

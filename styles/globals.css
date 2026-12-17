@@ -494,3 +494,26 @@ ul.flex.flex-wrap.gap-2 {
     animation: none;
   }
 }
+
+/* Page loading bar (components/Common/RouteProgress.jsx) */
+.route-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 10000;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.route-progress span {
+  display: block;
+  height: 100%;
+  background: #f97316;
+  transform-origin: left;
+  animation: route-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+
+@keyframes route-progress {
+  from { transform: scaleX(0.1); }
+  to { transform: scaleX(0.95); }
+}

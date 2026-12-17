@@ -9,6 +9,7 @@ import { getAdminBlogDetail, saveBlog } from "../../../utils/adminFetchApi";
 import { showToast } from "../../../store/toast";
 import { buildBlogSeo } from "../../../utils/seo";
 import SeoFields from "../SeoFields";
+import { pasteAsPlainText } from "../../RichTextEditor/RichTextEditor";
 import "react-quill/dist/quill.snow.css";
 
 // Quill uses window -> load only in browser
@@ -16,7 +17,7 @@ const ReactQuill = dynamic(() => import("react-quill"), { ssr: false });
 
 const quillModules = {
     toolbar: [
-        [{ header: [2, 3, 4, false] }],
+        [{ header: [1, 2, 3, 4, false] }],
         ["bold", "italic", "underline", "strike"],
         [{ list: "ordered" }, { list: "bullet" }],
         ["blockquote", "link"],
@@ -354,7 +355,11 @@ export default function BlogForm({ blogId = null }) {
                             <label className={labelClass}>
                                 Content <span className="text-red-500">*</span>
                             </label>
-                            <div className="mt-1.5 [&_.ql-container]:min-h-[260px] [&_.ql-container]:rounded-b-lg [&_.ql-toolbar]:rounded-t-lg">
+                            {/* Pasted text comes in as normal text (no colours, fonts, headings) */}
+                            <div
+                                className="mt-1.5 [&_.ql-container]:min-h-[260px] [&_.ql-container]:rounded-b-lg [&_.ql-toolbar]:rounded-t-lg"
+                                onPasteCapture={pasteAsPlainText}
+                            >
                                 <ReactQuill
                                     theme="snow"
                                     value={form.content}

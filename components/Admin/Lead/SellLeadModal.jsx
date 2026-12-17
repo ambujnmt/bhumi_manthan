@@ -51,7 +51,7 @@ export default function SellLeadModal({ lead, options, onClose, onSold }) {
 
         return (options?.buyers || [])
             .filter((buyer) => !soldTo.has(buyer.id) && buyer.id !== lead?.agent?.id)
-            .filter((buyer) => !term || [buyer.name, buyer.phone, buyer.email, buyer.city].some((value) => String(value || "").toLowerCase().includes(term)));
+            .filter((buyer) => !term || [buyer.member_id, buyer.name, buyer.phone, buyer.email, buyer.city].some((value) => String(value || "").toLowerCase().includes(term)));
     }, [options, buyerSearch, soldTo, lead]);
 
     const close = () => {
@@ -142,7 +142,7 @@ export default function SellLeadModal({ lead, options, onClose, onSold }) {
                                 id="sell_buyer_search"
                                 value={buyerSearch}
                                 onChange={(e) => setBuyerSearch(e.target.value)}
-                                placeholder="Search name, phone, email or city..."
+                                placeholder="Search ID, name, phone, email or city..."
                                 autoComplete="off"
                                 className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-[#E87722] focus:ring-2 focus:ring-orange-100"
                             />
@@ -166,7 +166,7 @@ export default function SellLeadModal({ lead, options, onClose, onSold }) {
                                             <span className="min-w-0 flex-1">
                                                 <span className="block truncate text-sm font-semibold text-[#1A1F36]">{buyer.name}</span>
                                                 <span className="block truncate text-xs text-[#62748E]">
-                                                    {[buyer.role && buyer.role.charAt(0).toUpperCase() + buyer.role.slice(1), buyer.phone, buyer.city].filter(Boolean).join(" · ")}
+                                                    {[buyer.role && buyer.role.charAt(0).toUpperCase() + buyer.role.slice(1), buyer.member_id, buyer.phone, buyer.city].filter(Boolean).join(" · ")}
                                                 </span>
                                             </span>
                                             <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${selected ? "border-[#E87722] bg-[#E87722] text-white" : "border-gray-300"}`} aria-hidden="true">

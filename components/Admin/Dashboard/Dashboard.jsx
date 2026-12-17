@@ -25,6 +25,7 @@ import { getDashboard } from "../../../utils/adminFetchApi"
 import { formatPropertyPrice, imageFallback } from "../../../utils/formatPrice";
 import { hasPermission } from "../../../utils/adminPermissions";
 import { useUser } from "../../../context/UserContext";
+import MemberIdBadge from "../../Common/MemberIdBadge";
 import { subscribeChatUnread } from "../../../utils/firebaseChat";
 
 /*
@@ -252,6 +253,13 @@ export default function Dashboard() {
           <p className="mt-1 text-sm text-[#62748E]">
             &ldquo;Welcome! Here&apos;s what&apos;s happening with your real estate platform today.&rdquo;
           </p>
+
+          {/* Seller / broker / staff: their unique ID */}
+          <MemberIdBadge
+            memberId={user?.member_id}
+            label={`${(user?.role || "").replace(/^./, (char) => char.toUpperCase())} ID:`}
+            className="mt-2 px-2.5 py-1 text-sm"
+          />
         </div>
 
         <div className="flex items-center gap-3">

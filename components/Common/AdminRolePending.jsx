@@ -5,6 +5,7 @@ import NextLink from "next/link";
 import { useRouter } from "next/router";
 import { FiClock, FiHome, FiLogOut, FiRefreshCw, FiShield } from "react-icons/fi";
 import { useUser } from "../../context/UserContext";
+import MemberIdBadge from "./MemberIdBadge";
 
 /**
  * Seller / broker / staff panel URL (/seller/dashboard ...) before super admin assigns an admin role.
@@ -38,6 +39,8 @@ export default function AdminRolePending() {
           <h2 className="mb-0 mt-1 text-xl font-bold text-[#001737] sm:text-2xl">
             Hello {user?.name || roleLabel}, your dashboard is not active yet
           </h2>
+
+          <MemberIdBadge memberId={user?.member_id} label={`${roleLabel} ID:`} className="mt-3 px-2.5 py-1 text-sm" />
 
           <p className="mb-0 mt-3 text-sm leading-6 text-[#62748E]">
             Your dashboard will be available once the admin assigns a role to your account.

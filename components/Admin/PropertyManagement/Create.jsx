@@ -557,6 +557,7 @@ Object.entries(cleanHiddenFields(form, rules)).forEach(([key, value]) => {
                                                             }))
                                                         }
                                                         placeholder="Enter property description"
+                                                        plainPaste
                                                     />
                                                 </div>
                                             ) : field.type === "select" ? (

@@ -653,7 +653,7 @@ export default function SearchPropertiesRightCol() {
                       </div>
 
                       <h3 className="mb-1 text-sm font-semibold text-gray-900">
-                        <NextLink href={`/web/propertyDetail/${property.slug || property.id}`} className="text-gray-900 no-underline hover:text-gray-900 hover:underline">
+                        <NextLink href={`/web/propertyDetail/${property.slug || property.id}`} className="text-gray-900 no-underline hover:text-gray-900">
                           {property.title || "Property"}
                         </NextLink>
                       </h3>
@@ -781,7 +781,7 @@ export default function SearchPropertiesRightCol() {
                         </div>
 
                         <h3 className="mb-1 text-sm font-semibold text-gray-900">
-                          <NextLink href={`/web/propertyDetail/${property.slug || property.id}`} className="text-gray-900 no-underline hover:text-gray-900 hover:underline">
+                          <NextLink href={`/web/propertyDetail/${property.slug || property.id}`} className="text-gray-900 no-underline hover:text-gray-900">
                             {property.title || "Property"}
                           </NextLink>
                         </h3>

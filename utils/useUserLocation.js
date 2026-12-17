@@ -2,19 +2,14 @@ import { useEffect, useState } from "react";
 import { detectLocation } from "./fetchApi";
 
 const STORAGE_KEY = "bm_user_location";
-// Saved location is only for an instant first paint; it is re-checked on every page
-const CACHE_MINUTES = 30;
+// Saved location has no time limit (kept until the tab is closed); it is re-checked on every page
 const DETECT_TIMEOUT = 6000;
 // Components mounting together (home sections, header) share one detect request
 const SHARE_MS = 60 * 1000;
 
 const readCache = () => {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || "null");
-
-    if (saved && Date.now() - saved.time < CACHE_MINUTES * 60 * 1000) {
-      return saved;
-    }
+    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) || "null");
   } catch (error) {
     // storage blocked / bad JSON -> detect again
   }
@@ -24,9 +19,23 @@ const readCache = () => {
 
 const writeCache = (value) => {
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...value, time: Date.now() }));
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(value));
   } catch (error) {
     // storage blocked -> location is detected again next page load
+  }
+};
+
+// Visitor turned location off -> forget the exact location and the listings sorted by it
+const HOME_LISTINGS_KEY = "bm_home_listings"; // utils/useHomeListings.js
+
+const clearGpsCache = () => {
+  try {
+    if (readCache()?.location?.source !== "gps") return;
+
+    sessionStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(HOME_LISTINGS_KEY);
+  } catch (error) {
+    // storage blocked -> nothing saved
   }
 };
 
@@ -83,7 +92,8 @@ let gpsStartedAt = 0;
 
 /**
  * Exact location from the browser (GPS / Wi-Fi). The browser asks "Allow location" once;
- * allowed -> remembered for the site, denied -> null (IP location is used).
+ * allowed -> remembered for the site, denied / turned off -> false (IP location is used),
+ * timed out -> null (saved location is kept).
  * Needs https (or localhost).
  */
 const loadGpsLocation = () => {
@@ -107,9 +117,9 @@ const loadGpsLocation = () => {
           state: null,
           source: "gps",
         }),
-      () => {
+      (error) => {
         gpsRequest = null; // denied / timed out -> try again on next page
-        resolve(null);
+        resolve(error.code === error.TIMEOUT ? null : false);
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 5 * 60 * 1000 }
     );
@@ -130,6 +140,7 @@ const samePlace = (a, b) =>
  * 2. IP location (GET /api/location/detect) -> quick, city level
  * 3. Browser GPS (asks "Allow location" once) -> exact, replaces the IP location
  *
+ * Location turned off in the browser -> saved GPS location is removed at once, IP location is used.
  * Checked again on every page: place changed (moved / VPN / network) -> lists reload.
  *
  * ready = false   -> still detecting
@@ -143,7 +154,7 @@ export default function useUserLocation() {
     let active = true;
     let hasGps = false;
 
-    const cached = readCache();
+    let cached = readCache();
 
     if (cached?.location) {
       setState({ ready: true, location: cached.location });
@@ -155,13 +166,56 @@ export default function useUserLocation() {
       );
 
     // Exact GPS location always wins
-    loadGpsLocation().then((location) => {
-      if (!active || !location) return;
+    const checkGps = () =>
+      loadGpsLocation().then((location) => {
+        if (!active) return;
 
-      hasGps = true;
-      writeCache({ location });
-      apply(location);
-    });
+        if (location === false) {
+          dropGps();
+          return;
+        }
+
+        if (!location) return;
+
+        hasGps = true;
+        writeCache({ location });
+        apply(location);
+      });
+
+    // Location turned off: remove the exact location now, then use the IP location
+    const dropGps = () => {
+      const hadGps = hasGps || cached?.location?.source === "gps";
+
+      gpsRequest = null;
+      clearGpsCache();
+      if (!hadGps) return;
+
+      hasGps = false;
+      cached = null;
+
+      loadIpLocation().then((location) => {
+        if (!active || hasGps) return;
+
+        if (location) writeCache({ location });
+        setState({ ready: true, location: location || null });
+      });
+    };
+
+    checkGps();
+
+    // Turned off / on in the browser while the page is open (no refresh needed)
+    let permission = null;
+    const handlePermission = () => (permission.state === "granted" ? checkGps() : dropGps());
+
+    navigator.permissions
+      ?.query({ name: "geolocation" })
+      .then((status) => {
+        if (!active) return;
+
+        permission = status;
+        permission.addEventListener("change", handlePermission);
+      })
+      .catch(() => {}); // old browser -> checked on next page load
 
     // IP location: only until (or unless) GPS is known
     loadIpLocation().then((location) => {
@@ -182,6 +236,7 @@ export default function useUserLocation() {
 
     return () => {
       active = false;
+      permission?.removeEventListener("change", handlePermission);
     };
   }, []);
 
