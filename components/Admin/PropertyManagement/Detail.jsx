@@ -6,6 +6,8 @@ import { Link } from "@heroui/react";
 import { useRouter } from "next/router";
 import { getPropertyDetail } from "../../../utils/adminFetchApi";
 import { getCachedProperty, saveCachedProperty } from "../../../utils/adminPropertyCache";
+import { getFieldRules } from "./propertyFieldRules";
+import PropertyPerformance from "./PropertyPerformance";
 import { RichTextContent } from "../../RichTextEditor/RichTextEditor";
 import {
     FaMapMarkerAlt,
@@ -33,9 +35,13 @@ export default function Detail() {
     const [property, setProperty] = useState(() => getCachedProperty(id));
     const [loading, setLoading] = useState(() => !getCachedProperty(id));
     const [error, setError] = useState("");
+    const [performance, setPerformance] = useState(null);
+    const [failedImage, setFailedImage] = useState(null);
 
     useEffect(() => {
         if (!router.isReady || !id) return;
+
+        setPerformance(null);
 
         const cached = getCachedProperty(id);
 
@@ -60,6 +66,7 @@ export default function Detail() {
                     res?.data?.property
                 ) {
                     setProperty(res.data.property);
+                    setPerformance(res.data.performance || null);
                     saveCachedProperty(res.data.property);
                 } else if (!cached) {
                     setError(
@@ -197,6 +204,40 @@ export default function Detail() {
         return data;
     };
 
+    // "7650.00" -> "7,650 sq.ft"
+    const formatArea = (area) =>
+        Number(area) > 0
+            ? `${Number(area).toLocaleString("en-IN", { maximumFractionDigits: 2 })} sq.ft`
+            : null;
+
+    const formatDay = (date) =>
+        date
+            ? new Date(date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+            : null;
+
+    const [areaLabel, area] = [
+        ["Super Area", property.super_area],
+        ["Carpet Area", property.carpet_area],
+        ["Plot Area", property.plot_area],
+    ].find(([, size]) => Number(size) > 0) || ["Area", null];
+
+    // Fields the form asks for this property type (a plot has no bedrooms)
+    const rules = getFieldRules({
+        categorySlug: property.category?.slug,
+        subSlug: property.sub_category?.slug,
+        listingType: property.listing_type,
+    });
+
+    // Only what this property has (a plot / shop has no bedrooms)
+    const quickStats = [
+        { icon: <FaBed />, label: "Bedrooms", value: property.bedrooms },
+        { icon: <FaBath />, label: "Bathrooms", value: property.bathrooms },
+        { icon: <FaRulerCombined />, label: areaLabel, value: formatArea(area) },
+        { icon: <FaCar />, label: "Parking", value: property.parking },
+    ].filter((stat) => hasValue(stat.value));
+
+    const place = [property.location, property.city, property.state].filter(Boolean).join(", ");
+
     return (
         <div className="pb-10">
 
@@ -224,27 +265,28 @@ export default function Detail() {
             {/* HERO / PROPERTY HEADER */}
             {/* ===================================================== */}
 
-            <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+            <div className="mt-[16px] bg-white rounded-2xl shadow-sm overflow-hidden">
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-0">
 
                     {/* Main Image */}
-                    <div className="relative h-[320px] lg:h-[430px] bg-gray-100">
+                    <div className="relative h-[260px] bg-gray-100 sm:h-[340px] lg:h-auto lg:min-h-[400px]">
 
-                        {property.main_image ? (
+                        {property.main_image && failedImage !== property.main_image ? (
                             <img
                                 src={property.main_image}
                                 alt={property.title}
-                                className="w-full h-full object-cover"
+                                onError={() => setFailedImage(property.main_image)}
+                                className="absolute inset-0 h-full w-full object-cover"
                             />
                         ) : (
-                            <div className="w-full h-full flex items-center justify-center text-gray-400">
-                                No Property Image
+                            <div className="absolute inset-0 flex items-center justify-center text-gray-400">
+                                {property.main_image ? "Image could not be loaded" : "No Property Image"}
                             </div>
                         )}
 
                         {/* Listing Badge */}
-                        <div className="absolute top-5 left-5">
+                        <div className="absolute left-[16px] top-[16px]">
 
                             <span className="px-4 py-2 rounded-full bg-[rgb(232,119,34)] text-white text-sm font-semibold">
                                 {value(
@@ -255,7 +297,7 @@ export default function Detail() {
                         </div>
 
                         {/* Status Badge */}
-                        <div className="absolute top-5 right-5">
+                        <div className="absolute right-[16px] top-[16px]">
 
                             <span className="px-4 py-2 rounded-full bg-green-500 text-white text-sm font-semibold">
                                 {value(
@@ -268,103 +310,59 @@ export default function Detail() {
                     </div>
 
                     {/* Header Details */}
-                    <div className="p-6 lg:p-8 flex flex-col justify-center">
+                    <div className="flex flex-col justify-center p-6 lg:p-8">
 
-                        <div className="mb-4">
+                        <p className="mb-0 text-sm font-semibold text-[#C2570C]">
+                            {[property.property_type, property.configuration].filter(Boolean).join(" · ") || "-"}
+                        </p>
 
-                            <p className="text-sm font-medium text-[rgb(232,119,34)] mb-2">
-                                {value(
-                                    property.property_type
-                                )}
+                        <h1 className="mb-0 mt-[6px] break-words text-2xl font-bold leading-snug text-[#001737] lg:text-[28px]">
+                            {value(property.title)}
+                        </h1>
+
+                        {place && (
+                            <p className="mb-0 mt-[10px] flex items-start gap-2 text-[15px] leading-6 text-[#62748E]">
+                                <FaMapMarkerAlt className="mt-[5px] shrink-0 text-[rgb(232,119,34)]" aria-hidden="true" />
+                                {place}
                             </p>
+                        )}
 
-                            <h1 className="text-2xl lg:text-3xl font-bold text-[#001737] break-words">
-                                {value(property.title)}
-                            </h1>
-
-                        </div>
-
-                        <div className="flex items-start gap-2 text-[#62748E] mb-6">
-
-                            <FaMapMarkerAlt className="mt-1 text-[rgb(232,119,34)] shrink-0" />
-
-                            <span>
-                                {value(property.location)}
-                                {property.city
-                                    ? `, ${property.city}`
-                                    : ""}
-                                {property.state
-                                    ? `, ${property.state}`
-                                    : ""}
-                            </span>
-
-                        </div>
-
-                        {/* Price */}
-                        <div className="mb-6">
-
-                            <p className="text-sm text-[#62748E] mb-1">
-                                Property Price
+                        <div className="mt-[20px] flex flex-wrap items-baseline gap-x-[12px] gap-y-1">
+                            <p className="mb-0 text-3xl font-bold text-[#001737]">
+                                {formatPrice(property.price)}
                             </p>
-
-                            <h2 className="text-3xl font-bold text-[#001737]">
-                                {formatPrice(
-                                    property.price
-                                )}
-                            </h2>
-
-                            {property.price_per_sqft && (
-                                <p className="text-sm text-[#62748E] mt-1">
-                                    ₹
-                                    {Number(
-                                        property.price_per_sqft
-                                    ).toLocaleString(
-                                        "en-IN"
-                                    )}
-                                    {" "}per sq.ft
+                            {Number(property.price_per_sqft) > 0 && (
+                                <p className="mb-0 text-sm text-[#62748E]">
+                                    {formatPrice(property.price_per_sqft)} per sq.ft
                                 </p>
                             )}
-
                         </div>
 
                         {/* Quick Stats */}
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-
-                            <QuickStat
-                                icon={<FaBed />}
-                                label="Bedrooms"
-                                value={property.bedrooms}
-                            />
-
-                            <QuickStat
-                                icon={<FaBath />}
-                                label="Bathrooms"
-                                value={property.bathrooms}
-                            />
-
-                            <QuickStat
-                                icon={<FaRulerCombined />}
-                                label="Area"
-                                value={
-                                    property.super_area
-                                        ? `${property.super_area} sq.ft`
-                                        : "-"
-                                }
-                            />
-
-                            <QuickStat
-                                icon={<FaCar />}
-                                label="Parking"
-                                value={property.parking}
-                            />
-
-                        </div>
+                        {quickStats.length > 0 && (
+                            <div className="mt-[24px] grid grid-cols-2 gap-[10px] sm:gap-[12px] [&>*:last-child:nth-child(odd)]:col-span-2">
+                                {quickStats.map((stat) => (
+                                    <QuickStat key={stat.label} {...stat} />
+                                ))}
+                            </div>
+                        )}
 
                     </div>
 
                 </div>
 
             </div>
+
+            {/* ===================================================== */}
+            {/* PERFORMANCE */}
+            {/* ===================================================== */}
+
+            {performance && (
+                <section className="mt-6">
+                    <SectionTitle title="Performance" />
+                    <PropertyPerformance performance={performance} />
+                </section>
+            )}
 
             {/* ===================================================== */}
             {/* IMAGE GALLERY */}
@@ -426,122 +424,39 @@ export default function Detail() {
 
                 <SectionTitle title="Property Information" />
 
-                <div className="bg-white rounded-xl shadow-sm p-6">
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-5">
-
-                        <InfoItem
-                            label="Property ID"
-                            value={property.property_id}
-                        />
-
-                        <InfoItem
-                            label="Property Type"
-                            value={property.property_type}
-                        />
-
-                        <InfoItem
-                            label="Listing Type"
-                            value={property.listing_type}
-                        />
-
-                        <InfoItem
-                            label="Configuration"
-                            value={property.configuration}
-                        />
-
-                        <InfoItem
-                            label="Property Status"
-                            value={property.status}
-                        />
-
-                        <InfoItem
-                            label="Project"
-                            value={property.project}
-                        />
-
-                        <InfoItem
-                            label="Super Area"
-                            value={
-                                property.super_area
-                                    ? `${property.super_area} sq.ft`
-                                    : null
-                            }
-                        />
-
-                        <InfoItem
-                            label="Price"
-                            value={formatPrice(
-                                property.price
-                            )}
-                        />
-
-                        <InfoItem
-                            label="Price Per Sq.Ft"
-                            value={
-                                property.price_per_sqft
-                                    ? `₹${Number(
-                                        property.price_per_sqft
-                                    ).toLocaleString(
-                                        "en-IN"
-                                    )}`
-                                    : null
-                            }
-                        />
-
-                        <InfoItem
-                            label="Bedrooms"
-                            value={property.bedrooms}
-                        />
-
-                        <InfoItem
-                            label="Bathrooms"
-                            value={property.bathrooms}
-                        />
-
-                        <InfoItem
-                            label="Balconies"
-                            value={property.balconies}
-                        />
-
-                        <InfoItem
-                            label="Parking"
-                            value={property.parking}
-                        />
-
-                        <InfoItem
-                            label="Floor"
-                            value={property.floor}
-                        />
-
-                        <InfoItem
-                            label="Total Floors"
-                            value={property.total_floors}
-                        />
-
-                        <InfoItem
-                            label="Facing"
-                            value={property.facing}
-                        />
-
-                        <InfoItem
-                            label="Furnishing"
-                            value={property.furnishing}
-                        />
-
-                        <InfoItem
-                            label="Age of Property"
-                            value={property.age_of_property}
-                        />
-
-                        <InfoItem
-                            label="Ownership"
-                            value={property.ownership}
-                        />
-
-                    </div>
-
-                </div>
+                <InfoGrid
+                    items={[
+                        ["Property ID", property.property_id],
+                        ["Property Type", property.property_type],
+                        ["Listing Type", property.listing_type],
+                        ["Configuration", property.configuration, rules.isVisible("configuration")],
+                        ["Property Status", property.status],
+                        ["Project", property.project],
+                        ["RERA Number", property.rera_number],
+                        ["Price", formatPrice(property.price)],
+                        ["Price Per Sq.Ft", Number(property.price_per_sqft) > 0 ? formatPrice(property.price_per_sqft) : null, rules.isVisible("price_per_sqft")],
+                        ["Super Area", formatArea(property.super_area), rules.isVisible("super_area")],
+                        ["Bedrooms", property.bedrooms, rules.isVisible("bedrooms")],
+                        ["Bathrooms", property.bathrooms, rules.isVisible("bathrooms")],
+                        ["Balconies", property.balconies, rules.isVisible("balconies")],
+                        ["Parking", property.parking, rules.isVisible("parking")],
+                        ["Floor", property.floor, rules.isVisible("floor")],
+                        ["Total Floors", property.total_floors, rules.isVisible("total_floors")],
+                        ["Facing", property.facing, rules.isVisible("facing")],
+                        ["Furnishing", property.furnishing, rules.isVisible("furnishing")],
+                        ["Age of Property", property.age_of_property, rules.isVisible("age_of_property")],
+                        ["Ownership", property.ownership, rules.isVisible("ownership")],
+                        ["Carpet Area", formatArea(property.carpet_area), rules.isVisible("carpet_area")],
+                        ["Plot Area", formatArea(property.plot_area), rules.isVisible("plot_area")],
+                        ["Security Deposit", Number(property.security_deposit) > 0 ? formatPrice(property.security_deposit) : null, rules.isVisible("security_deposit")],
+                        ["Maintenance", Number(property.maintenance_charges) > 0 ? `${formatPrice(property.maintenance_charges)} / month` : null, rules.isVisible("maintenance_charges")],
+                        ["Available From", formatDay(property.available_from), rules.isVisible("available_from")],
+                        ["Preferred Tenants", property.preferred_tenants, rules.isVisible("preferred_tenants")],
+                        ["Sharing Type", property.pg_sharing, rules.isVisible("pg_sharing")],
+                        ["PG For", property.pg_gender, rules.isVisible("pg_gender")],
+                        ["Meals", property.pg_meals, rules.isVisible("pg_meals")],
+                    ]}
+                />
 
             </section>
 
@@ -572,59 +487,18 @@ export default function Detail() {
 
                 <SectionTitle title="Location Details" />
 
-                <div className="bg-white rounded-xl shadow-sm p-6">
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-
-                        <InfoItem
-                            label="Location"
-                            value={property.location}
-                        />
-
-                        <InfoItem
-                            label="City"
-                            value={property.city}
-                        />
-
-                        <InfoItem
-                            label="State"
-                            value={property.state}
-                        />
-
-                        <InfoItem
-                            label="Latitude"
-                            value={property.latitude}
-                        />
-
-                        <InfoItem
-                            label="Longitude"
-                            value={property.longitude}
-                        />
-
-                        <InfoItem
-                            label="Rapid Metro Distance"
-                            value={
-                                property.rapid_metro_distance
-                            }
-                        />
-
-                        <InfoItem
-                            label="School Distance"
-                            value={
-                                property.school_distance
-                            }
-                        />
-
-                        <InfoItem
-                            label="Hospital Distance"
-                            value={
-                                property.hospital_distance
-                            }
-                        />
-
-                    </div>
-
-                </div>
+                <InfoGrid
+                    items={[
+                        ["Location", property.location],
+                        ["City", property.city],
+                        ["State", property.state],
+                        ["Latitude", hasValue(property.latitude) ? Number(property.latitude) : null],
+                        ["Longitude", hasValue(property.longitude) ? Number(property.longitude) : null],
+                        ["Rapid Metro Distance", property.rapid_metro_distance],
+                        ["School Distance", property.school_distance],
+                        ["Hospital Distance", property.hospital_distance],
+                    ]}
+                />
 
             </section>
 
@@ -661,7 +535,7 @@ export default function Detail() {
 
                 <div className="bg-white rounded-xl shadow-sm p-6">
 
-                    <div className="flex flex-col md:flex-row gap-6 items-start">
+                    <div className="flex flex-col items-start gap-6 sm:flex-row">
 
                         {/* Agent Image */}
                         <div className="shrink-0">
@@ -690,9 +564,9 @@ export default function Detail() {
                         {/* Agent Details */}
                         <div className="flex-1">
 
-                            <div className="flex flex-wrap items-center gap-3 mb-2">
+                            <div className="flex flex-wrap items-center gap-[10px]">
 
-                                <h3 className="text-xl font-bold text-[#001737]">
+                                <h3 className="mb-0 text-xl font-bold text-[#001737]">
                                     {value(
                                         property.agent_name
                                     )}
@@ -707,13 +581,13 @@ export default function Detail() {
 
                             </div>
 
-                            <p className="text-[#62748E] mb-5">
+                            <p className="mb-0 mt-1 text-[#62748E]">
                                 {value(
                                     property.agent_type
                                 )}
                             </p>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <div className="mt-[16px] flex flex-wrap gap-x-10 gap-y-[14px]">
 
                                 <InfoItem
                                     label="Experience"
@@ -728,13 +602,6 @@ export default function Detail() {
                                         property.agent_phone
                                     }
                                     icon={<FaPhone />}
-                                />
-
-                                <InfoItem
-                                    label="Agent Type"
-                                    value={
-                                        property.agent_type
-                                    }
                                 />
 
                             </div>
@@ -759,7 +626,7 @@ export default function Detail() {
 
                     {Array.isArray(property.amenities) &&
                     property.amenities.length > 0 ? (
-                        <div className="flex flex-wrap gap-3">
+                        <div className="flex flex-wrap gap-[10px]">
 
                             {property.amenities.map(
                                 (amenity, index) => (
@@ -778,7 +645,7 @@ export default function Detail() {
 
                         </div>
                     ) : (
-                        <p className="text-[#62748E]">
+                        <p className="mb-0 text-[#62748E]">
                             No amenities added.
                         </p>
                     )}
@@ -795,44 +662,15 @@ export default function Detail() {
 
                 <SectionTitle title="System Information" />
 
-                <div className="bg-white rounded-xl shadow-sm p-6">
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-
-                        <InfoItem
-                            label="Database ID"
-                            value={property.id}
-                        />
-
-                        <InfoItem
-                            label="Created By"
-                            value={property.created_by}
-                        />
-
-                        <InfoItem
-                            label="Created At"
-                            value={formatDate(
-                                property.created_at
-                            )}
-                        />
-
-                        <InfoItem
-                            label="Updated At"
-                            value={formatDate(
-                                property.updated_at
-                            )}
-                        />
-
-                        <InfoItem
-                            label="Deleted At"
-                            value={formatDate(
-                                property.deleted_at
-                            )}
-                        />
-
-                    </div>
-
-                </div>
+                <InfoGrid
+                    items={[
+                        ["Database ID", property.id],
+                        ["Created By", property.creator?.name || property.created_by],
+                        ["Created At", formatDate(property.created_at)],
+                        ["Updated At", formatDate(property.updated_at)],
+                        ["Deleted At", property.deleted_at ? formatDate(property.deleted_at) : null, false],
+                    ]}
+                />
 
             </section>
 
@@ -845,16 +683,41 @@ export default function Detail() {
 /* REUSABLE COMPONENTS */
 /* ========================================================= */
 
+const hasValue = (value) => value !== null && value !== undefined && value !== "" && value !== "-";
+
 function SectionTitle({ title }) {
     return (
-        <div className="flex items-center gap-3 mb-4">
+        <h2 className="mb-[12px] flex items-center gap-[10px] text-lg font-bold text-[#001737]">
+            <span className="h-6 w-1 rounded-full bg-[rgb(232,119,34)]" />
+            {title}
+        </h2>
+    );
+}
 
-            <div className="w-1 h-7 rounded-full bg-[rgb(232,119,34)]" />
 
-            <h2 className="text-xl font-bold text-[#001737]">
-                {title}
-            </h2>
+/**
+ * White card with label / value pairs: [[label, value, expected = true], ...]
+ * Empty items are not shown as "-"; the expected ones are named at the bottom.
+ */
+function InfoGrid({ items }) {
+    const filled = items.filter(([, itemValue]) => hasValue(itemValue));
+    const missing = items
+        .filter(([, itemValue, expected = true]) => expected && !hasValue(itemValue))
+        .map(([label]) => label);
 
+    return (
+        <div className="rounded-xl bg-white p-6 shadow-sm">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-[18px] md:grid-cols-3 xl:grid-cols-4">
+                {filled.map(([label, itemValue]) => (
+                    <InfoItem key={label} label={label} value={itemValue} />
+                ))}
+            </div>
+
+            {missing.length > 0 && (
+                <p className="mb-0 mt-[18px] border-t border-gray-100 pt-[14px] text-sm text-[#62748E]">
+                    Not filled: {missing.join(", ")}
+                </p>
+            )}
         </div>
     );
 }
@@ -863,25 +726,13 @@ function SectionTitle({ title }) {
 function InfoItem({ label, value, icon }) {
     return (
         <div className="min-w-0">
-
-            <p className="text-xs font-medium text-[#62748E] mb-1">
-                {icon && (
-                    <span className="inline-flex mr-1 text-[rgb(232,119,34)]">
-                        {icon}
-                    </span>
-                )}
-
+            <p className="mb-0 flex items-center gap-1 text-[13px] text-[#62748E]">
+                {icon && <span className="text-[rgb(232,119,34)]">{icon}</span>}
                 {label}
             </p>
-
-            <p className="text-sm font-semibold text-[#1A1F36] break-words">
-                {value === null ||
-                value === undefined ||
-                value === ""
-                    ? "-"
-                    : value}
+            <p className="mb-0 mt-[2px] break-words text-[15px] font-semibold text-[#1A1F36]">
+                {hasValue(value) ? value : "-"}
             </p>
-
         </div>
     );
 }
@@ -889,24 +740,14 @@ function InfoItem({ label, value, icon }) {
 
 function QuickStat({ icon, label, value }) {
     return (
-        <div className="border border-gray-100 rounded-xl p-3 bg-gray-50">
-
-            <div className="text-[rgb(232,119,34)] mb-2">
+        <div className="flex min-w-0 items-center gap-[10px] rounded-xl bg-[#F6F8FC] p-[10px] xl:p-[14px]">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-base xl:h-10 xl:w-10 xl:text-lg text-[rgb(232,119,34)]" aria-hidden="true">
                 {icon}
+            </span>
+            <div className="min-w-0">
+                <p className="mb-0 text-[13px] leading-5 text-[#62748E]">{label}</p>
+                <p className="mb-0 break-words text-sm font-bold leading-5 text-[#001737] xl:text-base xl:leading-6">{value}</p>
             </div>
-
-            <p className="text-xs text-[#62748E]">
-                {label}
-            </p>
-
-            <p className="text-sm font-semibold text-[#001737] mt-1 break-words">
-                {value === null ||
-                value === undefined ||
-                value === ""
-                    ? "-"
-                    : value}
-            </p>
-
         </div>
     );
 }

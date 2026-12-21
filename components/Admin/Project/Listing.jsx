@@ -17,6 +17,7 @@ import { LuBuilding2, LuEye, LuLayoutGrid, LuMapPin } from "react-icons/lu";
 import { FaRegTrashCan } from "react-icons/fa6";
 import { FiPlus, FiSearch } from "react-icons/fi";
 import Tmodal from "../../Tmodal/Tmodal";
+import DetailModal from "./DetailModal";
 import LocationFields from "../PropertyManagement/LocationFields";
 import ImageSizeNote, { PROPERTY_IMAGE_SIZES } from "../PropertyManagement/ImageSizeNote";
 
@@ -58,6 +59,10 @@ export const formatPrice = (value) => {
     return `₹${price.toLocaleString("en-IN")}`;
 };
 
+// Price on the card / detail: admin's own label, else "₹2.45 Cr onwards"
+const priceText = (project) =>
+    project.price_label || (project.starting_price ? `${formatPrice(project.starting_price)} onwards` : "");
+
 export default function Listing() {
     const can = useAdminPermission();
 
@@ -88,6 +93,9 @@ export default function Listing() {
     const [formError, setFormError] = useState("");
     // Required fields left empty at submit (input ids), shown with a red border
     const [invalidFields, setInvalidFields] = useState([]);
+
+    // Detail Modal ("View")
+    const [viewProject, setViewProject] = useState(null);
 
     // Delete Modal
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -372,7 +380,7 @@ export default function Listing() {
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                     {projects.map((project) => {
                         const address = [project.location, project.city, project.state].filter(Boolean).join(", ");
-                        const price = project.price_label || (project.starting_price ? `${formatPrice(project.starting_price)} onwards` : "");
+                        const price = priceText(project);
                         const isReady = project.launch_status?.toLowerCase().includes("ready");
                         const isApproved = !project.approval_status || project.approval_status === "approved";
 
@@ -497,25 +505,15 @@ export default function Listing() {
                                             )}
                                         </div>
 
-                                        {/* Website page of the project (new tab); inactive ones are not on the website */}
-                                        {!project.is_active ? (
-                                            <Tooltip content="Inactive: not shown on the website">
-                                                <span className="flex h-8 cursor-not-allowed items-center gap-1.5 rounded-lg bg-gray-200 px-4 text-sm font-semibold text-gray-500">
-                                                    <LuEye size={15} />
-                                                    View
-                                                </span>
-                                            </Tooltip>
-                                        ) : (
-                                        <a
-                                            href={`/web/project/projectDetail/${encodeURIComponent(project.slug || project.id)}`}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="flex h-8 items-center gap-1.5 rounded-lg bg-[#E87722] px-4 text-sm font-semibold text-white no-underline transition hover:bg-[#d96818] hover:text-white"
+                                        <button
+                                            type="button"
+                                            onClick={() => setViewProject(project)}
+                                            className="flex h-8 items-center gap-1.5 rounded-lg bg-[#E87722] px-4 text-sm font-semibold text-white transition hover:bg-[#d96818]"
+                                            aria-label={`View ${project.name}`}
                                         >
                                             <LuEye size={15} />
                                             View
-                                        </a>
-                                        )}
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -534,6 +532,17 @@ export default function Listing() {
                     <Pagination {...paginationProps} />
                 </div>
             )}
+
+            {/* Detail Modal */}
+            <DetailModal
+                project={viewProject}
+                onClose={() => setViewProject(null)}
+                priceText={priceText}
+                onEdit={can('projects.edit') ? (project) => {
+                    setViewProject(null);
+                    openEditModal(project);
+                } : null}
+            />
 
             {/* Add / Edit Modal */}
             <Tmodal
