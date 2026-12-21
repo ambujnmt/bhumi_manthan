@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import NextLink from "next/link";
 import { Spinner, Tooltip } from "@heroui/react";
 import { FaMapMarkerAlt, FaPen, FaRegCalendarAlt, FaRegEye } from "react-icons/fa";
@@ -11,6 +11,7 @@ import AddedBy from "../AddedBy";
 import ApprovalBadge from "../PropertyManagement/ApprovalBadge";
 import { useAdminPermission } from "../../../utils/adminPermissions";
 import { getAdminEvents, deleteAdminEvent } from "../../../utils/fetchApi";
+import useAdminPagedList from "../../../utils/useAdminPagedList";
 import Pagination from "../../Common/Pagination";
 import { showToast } from "../../../store/toast";
 import Tmodal from "../../Tmodal/Tmodal";
@@ -26,18 +27,6 @@ import useNow from "../../../utils/useNow";
 
 const EVENT_FALLBACK_IMAGE = "/assets/img/blog-img1.png";
 
-// All events in one call; filter + search happen here (same as Contact Messages)
-const PER_PAGE = 200;
-
-// Cards shown per page
-const CARDS_PER_PAGE = 30;
-
-const FILTERS = {
-    all: () => true,
-    upcoming: (event) => event.is_active && isUpcomingEvent(event),
-    past: (event) => !isUpcomingEvent(event),
-    inactive: (event) => !event.is_active,
-};
 
 // Status badge: Inactive / Live / Completed / Upcoming
 const statusOf = (event, now) => {
@@ -49,7 +38,7 @@ const statusOf = (event, now) => {
     return ["Upcoming", "bg-green-100 text-green-700"];
 };
 
-// Last loaded events: cards show right away (no loader), fresh data loads in background
+// Last loaded first page { events, counts }: cards show right away (no loader), fresh data loads in background
 const EVENTS_CACHE_KEY = "admin_events";
 let eventsCache = null;
 
@@ -58,17 +47,17 @@ const readEventsCache = () => {
 
     try {
         const saved = JSON.parse(sessionStorage.getItem(EVENTS_CACHE_KEY));
-        if (Array.isArray(saved)) eventsCache = saved;
+        if (Array.isArray(saved?.events)) eventsCache = saved;
     } catch (e) { }
 
     return eventsCache;
 };
 
-const saveEventsCache = (events) => {
-    eventsCache = events;
+const saveEventsCache = (page) => {
+    eventsCache = page;
 
     try {
-        sessionStorage.setItem(EVENTS_CACHE_KEY, JSON.stringify(events));
+        sessionStorage.setItem(EVENTS_CACHE_KEY, JSON.stringify(page));
     } catch (e) { }
 };
 
@@ -77,48 +66,44 @@ export default function Listing() {
     // Refreshes every 30 sec so an event turns LIVE (or back) without reload
     const now = useNow(30000);
 
-    const [events, setEvents] = useState(() => readEventsCache() || []);
-    // Placeholder cards only on the very first load (nothing cached yet)
-    const [loading, setLoading] = useState(() => !readEventsCache());
-    const [search, setSearch] = useState("");
-    const [page, setPage] = useState(1);
-
     const [filter, setFilter] = useState("all");
+    const [cached] = useState(readEventsCache);
 
-    // New filter / search -> back to page 1
-    useEffect(() => {
-        setPage(1);
-    }, [filter, search]);
+    // Events of the current page (30 cards; search, tabs and counts come from the API)
+    const {
+        items,
+        result,
+        loading: fetching,
+        search,
+        setSearch,
+        reload,
+        paginationProps,
+    } = useAdminPagedList(
+        async (query) => {
+            const res = await getAdminEvents({ ...query, status: filter === "all" ? "" : filter });
+            const page = { events: res?.data?.data || [], counts: res?.data?.counts };
+
+            // Save the first page for the next visit
+            if (filter === "all" && query.page === 1 && !query.search) saveEventsCache(page);
+
+            return { items: page.events, counts: page.counts, pagination: res?.data?.pagination };
+        },
+        {
+            filterKey: filter,
+            onError: (error) => showToast(error?.message || "Failed to load events.", "error"),
+        }
+    );
+
+    // Until the first answer (or if it fails): cached cards, else placeholder cards
+    const showCached = Boolean(cached) && !result && filter === "all" && !search;
+    const events = showCached ? cached.events : items;
+    const counts = (result || cached)?.counts || {};
+    const loading = fetching && !showCached;
+    const { gotoPage, pageCount, state: pageState } = paginationProps.tableProps;
 
     // Delete Modal
     const [selectedEvent, setSelectedEvent] = useState(null);
     const [deleteLoading, setDeleteLoading] = useState(false);
-
-    const fetchEvents = async () => {
-        try {
-            const res = await getAdminEvents(1, PER_PAGE);
-            const list = res?.data?.data;
-
-            setEvents(Array.isArray(list) ? list : []);
-        } catch (error) {
-            console.error("Failed to fetch events:", error);
-            showToast(error?.message || "Failed to load events.", "error");
-
-            // Keep showing cached cards if the refresh fails
-            if (!readEventsCache()) setEvents([]);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        fetchEvents();
-    }, []);
-
-    // Save loaded / deleted list for the next visit
-    useEffect(() => {
-        if (!loading) saveEventsCache(events);
-    }, [events, loading]);
 
     const handleDeleteConfirm = async () => {
         if (!selectedEvent?.id) return;
@@ -128,7 +113,7 @@ export default function Listing() {
         try {
             const res = await deleteAdminEvent(selectedEvent.id);
 
-            setEvents((previous) => previous.filter((event) => event.id !== selectedEvent.id));
+            reload({ silent: true });
             setSelectedEvent(null);
             showToast(res?.message || "Event deleted successfully.");
         } catch (error) {
@@ -138,31 +123,8 @@ export default function Listing() {
         }
     };
 
-    const count = (key) => events.filter(FILTERS[key]).length;
-
-    const term = search.trim().toLowerCase();
-    const visibleEvents = events.filter((event) => {
-        if (!FILTERS[filter](event)) return false;
-        if (!term) return true;
-
-        return [
-            event.title,
-            event.organizer_name,
-            event.brand_name,
-            event.event_type_label,
-            event.location,
-            event.city,
-            event.state,
-            event.creator?.name,
-        ].some((value) => String(value || "").toLowerCase().includes(term));
-    });
-
-    const totalPages = Math.max(1, Math.ceil(visibleEvents.length / CARDS_PER_PAGE));
-    const currentPage = Math.min(page, totalPages);
-    const pageEvents = visibleEvents.slice((currentPage - 1) * CARDS_PER_PAGE, currentPage * CARDS_PER_PAGE);
-
     const changePage = (next) => {
-        setPage(next);
+        gotoPage(next - 1);
         document.getElementById("admin-event-cards")?.scrollIntoView({ behavior: "smooth", block: "start" });
     };
 
@@ -179,10 +141,10 @@ export default function Listing() {
             <div className="mt-6 mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex flex-wrap gap-2">
                     {[
-                        ["all", `All (${events.length})`],
-                        ["upcoming", `Upcoming (${count("upcoming")})`],
-                        ["past", `Completed (${count("past")})`],
-                        ["inactive", `Inactive (${count("inactive")})`],
+                        ["all", `All (${counts.all ?? 0})`],
+                        ["upcoming", `Upcoming (${counts.upcoming ?? 0})`],
+                        ["past", `Completed (${counts.past ?? 0})`],
+                        ["inactive", `Inactive (${counts.inactive ?? 0})`],
                     ].map(([key, label]) => (
                         <button
                             key={key}
@@ -219,6 +181,7 @@ export default function Listing() {
             </div>
 
             {/* Events cards */}
+            <div id="admin-event-cards" className="scroll-mt-4" />
             {loading ? (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {[1, 2, 3, 4].map((key) => (
@@ -234,10 +197,10 @@ export default function Listing() {
                         </div>
                     ))}
                 </div>
-            ) : visibleEvents.length > 0 ? (
+            ) : events.length > 0 ? (
                 <>
-                <div id="admin-event-cards" className="grid scroll-mt-4 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {pageEvents.map((event) => {
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {events.map((event) => {
                         const [statusLabel, statusClass] = statusOf(event, now);
 
                         return (
@@ -384,8 +347,8 @@ export default function Listing() {
 
                 {/* 30 cards per page (hidden when there is only one page) */}
                 <Pagination
-                    page={currentPage}
-                    totalPages={totalPages}
+                    page={pageState.pageIndex + 1}
+                    totalPages={pageCount}
                     onChange={changePage}
                     label="Event pages"
                     className="mt-6 justify-center"

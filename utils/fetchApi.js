@@ -800,12 +800,15 @@ export const getProjectDetails = async (slug) => {
     }
 };
 
-// Fetch admin events
-export const getAdminEvents = async (page = 1, perPage = 10) => {
+// Fetch admin events (status: upcoming | past | inactive, empty = all)
+export const getAdminEvents = async ({ page = 1, perPage = 30, search = "", status = "" } = {}) => {
   const token = Cookies.get("accessToken");
+  const params = new URLSearchParams({ page: String(page), per_page: String(perPage) });
+  if (search) params.set("search", search);
+  if (status) params.set("status", status);
 
   const response = await fetch(
-    `${BASE_URL}admin/events/all?page=${page}&per_page=${perPage}`,
+    `${BASE_URL}admin/events/all?${params}`,
     {
       method: "GET",
       headers: {

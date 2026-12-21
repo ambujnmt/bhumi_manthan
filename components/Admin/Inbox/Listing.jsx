@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { actionButtonClass } from "../actionButtonClass";
 import { useAdminPermission } from "../../../utils/adminPermissions";
 import NextLink from "next/link";
@@ -8,6 +8,8 @@ import PageTitle from "../../Breadcrumb/PageTitle";
 import { Spinner, Tooltip } from "@heroui/react";
 import { deleteInboxItem, getAdminInbox, markInboxRead } from "../../../utils/adminFetchApi";
 import { showToast } from "../../../store/toast";
+import useAdminPagedList from "../../../utils/useAdminPagedList";
+import Pagination from "../../Pagination/Pagination";
 import { refreshApprovalCounts } from "../../../utils/approvalCounts";
 import { FaRegEye } from "react-icons/fa";
 import { FaRegTrashCan } from "react-icons/fa6";
@@ -233,10 +235,42 @@ export default function Listing({ type = "contact" }) {
     // Event Enquiries: filter by event
     const [eventFilter, setEventFilter] = useState("");
 
-    const [items, setItems] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [search, setSearch] = useState("");
     const [filter, setFilter] = useState("all");
+
+    // Contact messages / enquiries: pages, search and Unread / Read come from the API.
+    // Event registrations: full list, filtered here (the event filter needs all rows).
+    const {
+        items,
+        setItems,
+        result,
+        loading,
+        total,
+        search,
+        setSearch,
+        reload,
+        paginationProps,
+    } = useAdminPagedList(
+        async (query) => {
+            const res = isEvent
+                ? await getAdminInbox(config.apiType)
+                : await getAdminInbox(config.apiType, {
+                    ...query,
+                    is_read: { unread: 0, read: 1 }[filter],
+                });
+
+            return {
+                items: res?.data?.[config.listKey],
+                pagination: res?.data?.pagination,
+                totalCount: res?.data?.total_count,
+                unreadCount: res?.data?.unread_count,
+            };
+        },
+        {
+            filterKey: isEvent ? type : `${type}-${filter}`,
+            serverSearch: !isEvent,
+            onError: (error) => showToast(error?.message || `Failed to load ${config.title.toLowerCase()}.`, "error"),
+        }
+    );
 
     // View Modal
     const [viewItem, setViewItem] = useState(null);
@@ -244,28 +278,6 @@ export default function Listing({ type = "contact" }) {
     // Delete Modal
     const [selectedItem, setSelectedItem] = useState(null);
     const [deleteLoading, setDeleteLoading] = useState(false);
-
-    const fetchItems = async () => {
-        setLoading(true);
-
-        try {
-            const res = await getAdminInbox(config.apiType);
-            const list = res?.data?.[config.listKey];
-
-            setItems(Array.isArray(list) ? list : []);
-        } catch (error) {
-            console.error(`Failed to fetch ${config.title}:`, error);
-            showToast(error?.message || `Failed to load ${config.title.toLowerCase()}.`, "error");
-            setItems([]);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        fetchItems();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [type]);
 
     const replaceItem = (updated) =>
         setItems((previous) => previous.map((item) => (item.id === updated.id ? updated : item)));
@@ -276,6 +288,8 @@ export default function Listing({ type = "contact" }) {
             const updated = res?.data?.[config.itemKey];
 
             if (updated) replaceItem(updated);
+            // Counts + Unread / Read tab rows
+            if (!isEvent) reload({ silent: true });
             // Sidebar Messages box refreshes its counts
             window.dispatchEvent(new Event("inbox:updated"));
             // Sidebar "Event Enquiries" new count
@@ -301,7 +315,11 @@ export default function Listing({ type = "contact" }) {
             const res = await deleteInboxItem(config.apiType, selectedItem.id);
             if (type === "event") refreshApprovalCounts();
 
-            setItems((previous) => previous.filter((item) => item.id !== selectedItem.id));
+            if (isEvent) {
+                setItems((previous) => previous.filter((item) => item.id !== selectedItem.id));
+            } else {
+                reload({ silent: true });
+            }
             setSelectedItem(null);
             window.dispatchEvent(new Event("inbox:updated"));
             showToast(res?.message || `${config.singular} deleted successfully.`);
@@ -312,7 +330,8 @@ export default function Listing({ type = "contact" }) {
         }
     };
 
-    const unreadCount = items.filter((item) => !item.is_read).length;
+    const allCount = isEvent ? items.length : result?.totalCount ?? 0;
+    const unreadCount = isEvent ? items.filter((item) => !item.is_read).length : result?.unreadCount ?? 0;
 
     // Event Enquiries: [event_id, title, registrations] for the event filter
     const eventOptions = isEvent
@@ -328,10 +347,10 @@ export default function Listing({ type = "contact" }) {
         : [];
 
     const term = search.trim().toLowerCase();
-    const visibleItems = items.filter((item) => {
+    const visibleItems = !isEvent ? items : items.filter((item) => {
         if (filter === "unread" && item.is_read) return false;
         if (filter === "read" && !item.is_read) return false;
-        if (isEvent && eventFilter && String(item.event_id) !== eventFilter) return false;
+        if (eventFilter && String(item.event_id) !== eventFilter) return false;
         if (!term) return true;
 
         return [...config.details(item).map(([, value]) => value), item.property?.title, item.property_title, item.property?.city]
@@ -354,7 +373,7 @@ export default function Listing({ type = "contact" }) {
             <div className="mt-6 mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex gap-2">
                     {[
-                        ["all", `All (${items.length})`],
+                        ["all", `All (${allCount})`],
                         ["unread", `Unread (${unreadCount})`],
                         ["read", "Read"],
                     ].map(([key, label]) => (
@@ -559,6 +578,12 @@ export default function Listing({ type = "contact" }) {
                         )}
                     </tbody>
                 </table>
+
+                {!isEvent && !loading && total > 0 && (
+                    <div className="border-t p-3">
+                        <Pagination {...paginationProps} />
+                    </div>
+                )}
             </div>
 
             {/* View Modal */}

@@ -12,6 +12,7 @@ import { AiOutlineEye } from "react-icons/ai";
 import { showToast } from "../../../store/toast";
 import { useAdminPermission } from "../../../utils/adminPermissions";
 import { deleteLead, downloadLeads, getAdminLeads, getLeadSaleOptions, updateLeadStatus } from "../../../utils/adminFetchApi";
+import useAdminPagedList from "../../../utils/useAdminPagedList";
 import { useUser } from "../../../context/UserContext";
 import SellLeadModal from "./SellLeadModal";
 import SearchableSelect from "../PropertyManagement/SearchableSelect";
@@ -235,19 +236,18 @@ function StatTile({ label, value, sub }) {
     );
 }
 
+// Same empty list on every render (useMemo)
+const NO_ROWS = [];
+
 export default function Listing() {
     const can = useAdminPermission();
     const canEdit = can("leads.edit");
     const canDelete = can("leads.delete");
 
-    const [leads, setLeads] = useState([]);
-    const [statuses, setStatuses] = useState(Object.keys(STATUS_STYLES));
-    const [loading, setLoading] = useState(true);
     const [savingId, setSavingId] = useState(null);
 
     const [type, setType] = useState("all");
     const [statusFilter, setStatusFilter] = useState("");
-    const [search, setSearch] = useState("");
     // Received date: all | today | month | year | custom (fromDate / toDate)
     const [period, setPeriod] = useState("all");
     const [fromDate, setFromDate] = useState("");
@@ -263,26 +263,61 @@ export default function Listing() {
     const [categoryFilter, setCategoryFilter] = useState("");
     const [propertyTypeFilter, setPropertyTypeFilter] = useState("");
     const [listingFilter, setListingFilter] = useState("");
-    const [categories, setCategories] = useState([]);
-    const [listingTypes, setListingTypes] = useState([]);
+
     // Leads data sold as downloads: "" | sold | unsold
     const [soldFilter, setSoldFilter] = useState("");
     // Download modal ("csv" | "xlsx") + Download History
     const [dlFormat, setDlFormat] = useState("");
     const [historyOpen, setHistoryOpen] = useState(false);
-    const [reloadKey, setReloadKey] = useState(0);
 
-    const matchesPlace = (lead) => {
-        const info = leadInfo(lead);
-        if (stateFilter && !samePlace(info.state, stateFilter)) return false;
-        if (cityFilter && !samePlace(info.city, cityFilter)) return false;
-        if (categoryFilter && info.category !== categoryFilter) return false;
-        if (propertyTypeFilter && info.propertyType !== propertyTypeFilter) return false;
-        if (listingFilter && info.listingType !== listingFilter) return false;
-        if (soldFilter === "sold" && !lead.data_sold?.length) return false;
-        if (soldFilter === "unsold" && lead.data_sold?.length) return false;
-        return true;
+    // Filters of the list and of the download (search is added separately)
+    const filters = {
+        type,
+        status: statusFilter,
+        period,
+        from: period === "custom" ? fromDate : "",
+        to: period === "custom" ? toDate : "",
+        unique: uniqueOnly ? 1 : "",
+        state: stateFilter,
+        city: cityFilter,
+        category: categoryFilter,
+        property_type: propertyTypeFilter,
+        listing_type: listingFilter,
+        data_sold: soldFilter,
     };
+
+    // Leads of the current page. Filters, search, counts and "unique" are done by the API.
+    const {
+        items: leads,
+        setItems: setLeads,
+        result,
+        loading,
+        total,
+        search,
+        setSearch,
+        appliedSearch,
+        reload,
+        paginationProps,
+    } = useAdminPagedList(
+        async ({ search: q, ...page }) => {
+            const { leads: items, ...data } = (await getAdminLeads({ ...page, ...filters, q }))?.data || {};
+            return { ...data, items };
+        },
+        {
+            filterKey: JSON.stringify(filters),
+            onError: (error) => showToast(error?.message || "Unable to load leads.", "error"),
+        }
+    );
+
+    const statuses = result?.statuses || Object.keys(STATUS_STYLES);
+    const categories = result?.categories || NO_ROWS;
+    const listingTypes = result?.listing_types || NO_ROWS;
+    // States / cities / types found in all leads (filter options)
+    const places = result?.places || NO_ROWS;
+    // Type tab counts follow the date filter
+    const typeCounts = result?.type_counts || {};
+    // Headline counts: total / today / this month / this year
+    const stats = result?.counts || {};
 
     const placeFiltersOn = Boolean(stateFilter || cityFilter || categoryFilter || propertyTypeFilter || listingFilter || soldFilter);
 
@@ -293,26 +328,14 @@ export default function Listing() {
         setPropertyTypeFilter("");
         setListingFilter("");
         setSoldFilter("");
-        setPageIndex(0);
     };
 
     // Export filters = exactly what the page shows
     const exportParams = () => ({
-        type,
-        status: statusFilter,
-        period,
-        from: period === "custom" ? fromDate : "",
-        to: period === "custom" ? toDate : "",
-        q: search.trim(),
-        unique: uniqueOnly ? 1 : "",
-        state: stateFilter,
-        city: cityFilter,
-        category: categoryFilter,
-        property_type: propertyTypeFilter,
-        listing_type: listingFilter,
-        data_sold: soldFilter,
-        // Exact leads on screen (server dedupes them again when "unique" is on)
-        lead_ids: matched.map((lead) => lead.id),
+        ...filters,
+        q: appliedSearch,
+        // Leads received after this list was loaded stay out of the file
+        max_id: result?.max_id,
     });
 
     // CSV / Excel of exactly what the filters show. Admin / staff who sell leads get the
@@ -334,8 +357,6 @@ export default function Listing() {
             setDownloading("");
         }
     };
-    const [pageIndex, setPageIndex] = useState(0);
-    const [pageSize, setPageSize] = useState(20); // 20 leads per page
 
     const [viewLead, setViewLead] = useState(null);
     // Lead Details: first 3 "Data Sold To" entries, the rest behind "Show all" (no scrollbar)
@@ -352,86 +373,12 @@ export default function Listing() {
     const [sellTarget, setSellTarget] = useState(null);
 
     useEffect(() => {
-        let cancelled = false;
-
-        getAdminLeads()
-            .then((res) => {
-                if (cancelled) return;
-                setLeads(Array.isArray(res?.data?.leads) ? res.data.leads : []);
-                if (Array.isArray(res?.data?.statuses)) setStatuses(res.data.statuses);
-                if (Array.isArray(res?.data?.categories)) setCategories(res.data.categories);
-                if (Array.isArray(res?.data?.listing_types)) setListingTypes(res.data.listing_types);
-            })
-            .catch((error) => {
-                if (cancelled) return;
-                setLeads([]);
-                showToast(error?.message || "Unable to load leads.", "error");
-            })
-            .finally(() => {
-                if (!cancelled) setLoading(false);
-            });
-
-        return () => {
-            cancelled = true;
-        };
-    }, [reloadKey]);
-
-    useEffect(() => {
         if (!canSell) return;
 
         getLeadSaleOptions()
             .then((res) => setSaleOptions(res?.data || null))
             .catch(() => setSaleOptions(null));
     }, [canSell]);
-
-    // Received date filter (same as the export): all | today | month | year | custom
-    const inPeriod = (lead) => {
-        if (period === "all") return true;
-
-        const date = new Date(lead.created_at);
-        const now = new Date();
-
-        if (period === "today") return date.toDateString() === now.toDateString();
-        if (period === "month") return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
-        if (period === "year") return date.getFullYear() === now.getFullYear();
-
-        // custom: from / to are "YYYY-MM-DD" (whole days, local time)
-        if (fromDate && date < new Date(`${fromDate}T00:00:00`)) return false;
-        if (toDate && date > new Date(`${toDate}T23:59:59.999`)) return false;
-
-        return true;
-    };
-
-    // Type tab counts follow the date filter
-    const typeCounts = useMemo(() => {
-        const list = leads.filter(inPeriod);
-        const counts = { all: list.length };
-        list.forEach((lead) => {
-            counts[lead.lead_type] = (counts[lead.lead_type] || 0) + 1;
-        });
-        return counts;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [leads, period, fromDate, toDate]);
-
-    // Headline counts: total / today / this month / this year
-    const stats = useMemo(() => {
-        const now = new Date();
-        let today = 0;
-        let thisMonth = 0;
-        let thisYear = 0;
-
-        leads.forEach((lead) => {
-            const date = new Date(lead.created_at);
-
-            if (date.getFullYear() !== now.getFullYear()) return;
-            thisYear += 1;
-            if (date.getMonth() !== now.getMonth()) return;
-            thisMonth += 1;
-            if (date.getDate() === now.getDate()) today += 1;
-        });
-
-        return { total: leads.length, today, thisMonth, thisYear };
-    }, [leads]);
 
     // All states & cities of India (States & Cities master list) + any extra names found in the leads
     const [stateList, setStateList] = useState([]);
@@ -451,8 +398,8 @@ export default function Listing() {
 
     // Filter options (searchable): states / cities; categories + types from Property Categories
     const stateOptions = useMemo(
-        () => mergeNames([...stateList.map((item) => item.name), ...leads.map((lead) => leadInfo(lead).state)]),
-        [stateList, leads]
+        () => mergeNames([...stateList.map((item) => item.name), ...places.map((place) => place.state)]),
+        [stateList, places]
     );
     // Cities follow the chosen state (all cities when no state is chosen)
     const cityOptions = useMemo(
@@ -460,9 +407,9 @@ export default function Listing() {
             ...stateList
                 .filter((item) => !stateFilter || samePlace(item.name, stateFilter))
                 .flatMap((item) => (item.cities || []).map((cityItem) => cityItem.name)),
-            ...leads.filter((lead) => !stateFilter || samePlace(leadInfo(lead).state, stateFilter)).map((lead) => leadInfo(lead).city),
+            ...places.filter((place) => !stateFilter || samePlace(place.state, stateFilter)).map((place) => place.city),
         ]),
-        [stateList, leads, stateFilter]
+        [stateList, places, stateFilter]
     );
     // Types of the chosen category, else every type (same name in two categories shown once)
     const typeOptions = useMemo(() => {
@@ -471,111 +418,9 @@ export default function Listing() {
         return uniqueSorted([
             ...source.flatMap((category) => category.types || []),
             // types saved on old leads that are not in the categories any more
-            ...leads.filter((lead) => !categoryFilter || leadInfo(lead).category === categoryFilter).map((lead) => leadInfo(lead).propertyType),
+            ...places.filter((place) => !categoryFilter || place.category === categoryFilter).map((place) => place.property_type),
         ]);
-    }, [categories, categoryFilter, leads]);
-
-    // Same buyer = same mobile (last 10 digits)
-    const phoneKey = (lead) => String(lead.phone || "").replace(/\D/g, "").slice(-10) || `lead-${lead.id}`;
-
-    // Every lead matching the filters (before "unique buyers only"): sent as lead_ids on download,
-    // so the file / sale is exactly what the page shows
-    const matched = useMemo(() => {
-        const term = search.trim().toLowerCase();
-
-        return leads.filter((lead) => {
-            if (type !== "all" && lead.lead_type !== type) return false;
-            if (statusFilter && lead.status !== statusFilter) return false;
-            if (!inPeriod(lead)) return false;
-            if (!matchesPlace(lead)) return false;
-            if (!term) return true;
-
-            return [lead.name, lead.email, lead.phone, lead.message, lead.agent?.name, lead.property?.title, lead.property?.property_id, lead.project?.name]
-                .join(" ")
-                .toLowerCase()
-                .includes(term);
-        });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [leads, type, statusFilter, search, period, fromDate, toDate, stateFilter, cityFilter, categoryFilter, propertyTypeFilter, listingFilter, soldFilter]);
-
-    const filtered = useMemo(() => {
-        const term = search.trim().toLowerCase();
-
-        const list = leads.filter((lead) => {
-            if (type !== "all" && lead.lead_type !== type) return false;
-            if (statusFilter && lead.status !== statusFilter) return false;
-            if (!inPeriod(lead)) return false;
-            if (!matchesPlace(lead)) return false;
-            if (!term) return true;
-
-            return [lead.name, lead.email, lead.phone, lead.message, lead.agent?.name, lead.property?.title, lead.property?.property_id, lead.project?.name]
-                .join(" ")
-                .toLowerCase()
-                .includes(term);
-        });
-
-        if (!uniqueOnly) return list;
-
-        // Unique: one row per mobile number, the latest lead (list is newest first)
-        const seen = new Set();
-
-        return list.filter((lead) => {
-            const key = phoneKey(lead);
-            if (seen.has(key)) return false;
-            seen.add(key);
-            return true;
-        });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [leads, type, statusFilter, search, period, fromDate, toDate, uniqueOnly, stateFilter, cityFilter, categoryFilter, propertyTypeFilter, listingFilter, soldFilter]);
-
-    // How many leads each mobile number sent (within the current filters, before "unique")
-    const enquiryCounts = useMemo(() => {
-        if (!uniqueOnly) return {};
-
-        const term = search.trim().toLowerCase();
-        const counts = {};
-
-        leads.forEach((lead) => {
-            if (type !== "all" && lead.lead_type !== type) return;
-            if (statusFilter && lead.status !== statusFilter) return;
-            if (!inPeriod(lead)) return;
-            if (!matchesPlace(lead)) return;
-            if (term && ![lead.name, lead.email, lead.phone, lead.message, lead.agent?.name, lead.property?.title, lead.property?.property_id, lead.project?.name]
-                .join(" ").toLowerCase().includes(term)) return;
-
-            const key = phoneKey(lead);
-            counts[key] = (counts[key] || 0) + 1;
-        });
-
-        return counts;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [leads, type, statusFilter, search, period, fromDate, toDate, uniqueOnly, stateFilter, cityFilter, categoryFilter, propertyTypeFilter, listingFilter, soldFilter]);
-
-    // Leads in the current download that were sold before (+ to whom)
-    const alreadySold = useMemo(() => {
-        const sold = filtered.filter((lead) => lead.data_sold?.length);
-        return {
-            count: sold.length,
-            names: uniqueSorted(sold.flatMap((lead) => lead.data_sold.map((item) => item.buyer_name))).slice(0, 5),
-        };
-    }, [filtered]);
-
-    const pageCount = Math.ceil(filtered.length / pageSize);
-    const pageItems = useMemo(
-        () => filtered.slice(pageIndex * pageSize, pageIndex * pageSize + pageSize),
-        [filtered, pageIndex, pageSize]
-    );
-
-    const tableProps = {
-        pageCount,
-        pageOptions: Array.from({ length: pageCount }),
-        state: { pageIndex, pageSize },
-        gotoPage: (page) => setPageIndex(page),
-        setPageSize: (size) => {
-            setPageSize(size);
-            setPageIndex(0);
-        },
-    };
+    }, [categories, categoryFilter, places]);
 
     const changeStatus = async (lead, status) => {
         if (status === lead.status) return;
@@ -588,6 +433,8 @@ export default function Listing() {
 
             setLeads((prev) => prev.map((item) => (item.id === lead.id ? { ...item, ...(saved || { status }) } : item)));
             setViewLead((current) => (current?.id === lead.id ? { ...current, status } : current));
+            // It may not match the status filter any more
+            if (statusFilter) reload({ silent: true });
             showToast(res?.message || "Lead status updated.");
         } catch (error) {
             showToast(error?.message || "Unable to update status.", "error");
@@ -603,7 +450,7 @@ export default function Listing() {
 
         try {
             const res = await deleteLead(deleteTarget.id);
-            setLeads((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+            reload({ silent: true });
             showToast(res?.message || "Lead deleted.");
             setDeleteTarget(null);
         } catch (error) {
@@ -721,20 +568,19 @@ export default function Listing() {
                 {[
                     { key: "all", label: "Total Leads", value: stats.total, sub: "All time" },
                     { key: "today", label: "Today", value: stats.today, sub: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) },
-                    { key: "month", label: "This Month", value: stats.thisMonth, sub: new Date().toLocaleDateString("en-IN", { month: "long", year: "numeric" }) },
-                    { key: "year", label: "This Year", value: stats.thisYear, sub: String(new Date().getFullYear()) },
+                    { key: "month", label: "This Month", value: stats.this_month, sub: new Date().toLocaleDateString("en-IN", { month: "long", year: "numeric" }) },
+                    { key: "year", label: "This Year", value: stats.this_year, sub: String(new Date().getFullYear()) },
                 ].map((tile) => (
                     <button
                         key={tile.key}
                         type="button"
                         onClick={() => {
                             setPeriod(tile.key);
-                            setPageIndex(0);
                         }}
                         aria-pressed={period === tile.key}
                         className={`rounded-xl text-left transition ${period === tile.key ? "ring-2 ring-[#E87722]" : "hover:ring-1 hover:ring-orange-200"}`}
                     >
-                        <StatTile label={tile.label} value={loading ? "–" : tile.value} sub={tile.sub} />
+                        <StatTile label={tile.label} value={tile.value ?? "–"} sub={tile.sub} />
                     </button>
                 ))}
             </div>
@@ -753,14 +599,13 @@ export default function Listing() {
                                 aria-selected={active}
                                 onClick={() => {
                                     setType(tab.key);
-                                    setPageIndex(0);
                                 }}
                                 className={`${tab.span} flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-semibold transition ${
                                     active ? "bg-[#E87722] text-white" : "text-[#62748E] hover:bg-gray-50 hover:text-[#1A1F36]"
                                 }`}
                             >
                                 {tab.label}
-                                {!loading && (
+                                {result && (
                                     <span className={`min-w-[20px] rounded-full px-1.5 text-center text-[11px] font-bold ${active ? "bg-white/25 text-white" : "bg-gray-100 text-[#62748E]"}`}>
                                         {typeCounts[tab.key] || 0}
                                     </span>
@@ -785,7 +630,6 @@ export default function Listing() {
                             value={search}
                             onChange={(e) => {
                                 setSearch(e.target.value);
-                                setPageIndex(0);
                             }}
                             className="h-10 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-sm text-[#1A1F36] outline-none transition focus:border-[#E87722] focus:ring-2 focus:ring-orange-100"
                         />
@@ -795,7 +639,6 @@ export default function Listing() {
                         value={statusFilter}
                         onChange={(e) => {
                             setStatusFilter(e.target.value);
-                            setPageIndex(0);
                         }}
                         aria-label="Filter by status"
                         className={`col-span-6 h-10 w-full min-w-0 rounded-lg border bg-white px-3 text-sm outline-none focus:border-[#E87722] md:col-span-3 lg:col-span-2 ${
@@ -840,7 +683,6 @@ export default function Listing() {
                             options={[{ value: "", label: filter.all }, ...filter.options.map((name) => ({ value: name, label: name }))]}
                             onChange={(value) => {
                                 filter.onChange(value);
-                                setPageIndex(0);
                             }}
                             placeholder={filter.all}
                             searchPlaceholder={filter.search}
@@ -887,7 +729,6 @@ export default function Listing() {
                             disabled={filter.disabled}
                             onChange={(e) => {
                                 filter.onChange(e.target.value);
-                                setPageIndex(0);
                             }}
                             aria-label={`Filter by ${filter.label.toLowerCase()}`}
                             className={`col-span-6 h-10 w-full min-w-0 rounded-lg border bg-white px-3 text-sm outline-none focus:border-[#E87722] md:col-span-3 lg:col-span-2 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 ${
@@ -905,7 +746,6 @@ export default function Listing() {
                             value={soldFilter}
                             onChange={(e) => {
                                 setSoldFilter(e.target.value);
-                                setPageIndex(0);
                             }}
                             aria-label="Filter by sold data"
                             className={`col-span-6 h-10 w-full min-w-0 md:col-span-3 lg:col-span-2 rounded-lg border bg-white px-3 text-sm outline-none focus:border-[#E87722] ${
@@ -952,7 +792,6 @@ export default function Listing() {
                                 aria-selected={period === key}
                                 onClick={() => {
                                     setPeriod(key);
-                                    setPageIndex(0);
                                 }}
                                 className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
                                     period === key ? "bg-[#001737] text-white" : "text-[#62748E] hover:bg-white hover:text-[#1A1F36]"
@@ -971,7 +810,6 @@ export default function Listing() {
                                 max={toDate || undefined}
                                 onChange={(e) => {
                                     setFromDate(e.target.value);
-                                    setPageIndex(0);
                                 }}
                                 aria-label="From date"
                                 className="h-8 rounded-md border border-gray-300 bg-white px-2 text-xs text-[#1A1F36] outline-none focus:border-[#E87722]"
@@ -983,7 +821,6 @@ export default function Listing() {
                                 min={fromDate || undefined}
                                 onChange={(e) => {
                                     setToDate(e.target.value);
-                                    setPageIndex(0);
                                 }}
                                 aria-label="To date"
                                 className="h-8 rounded-md border border-gray-300 bg-white px-2 text-xs text-[#1A1F36] outline-none focus:border-[#E87722]"
@@ -1003,7 +840,6 @@ export default function Listing() {
                             checked={uniqueOnly}
                             onChange={(e) => {
                                 setUniqueOnly(e.target.checked);
-                                setPageIndex(0);
                             }}
                             className="h-3.5 w-3.5 accent-[#E87722]"
                         />
@@ -1012,8 +848,8 @@ export default function Listing() {
 
                     {!loading && (
                         <span className="text-xs text-[#62748E]">
-                            <span className="font-semibold text-[#1A1F36]">{filtered.length}</span>{" "}
-                            {uniqueOnly ? `unique buyer${filtered.length === 1 ? "" : "s"}` : `lead${filtered.length === 1 ? "" : "s"} match`}
+                            <span className="font-semibold text-[#1A1F36]">{total}</span>{" "}
+                            {uniqueOnly ? `unique buyer${total === 1 ? "" : "s"}` : `lead${total === 1 ? "" : "s"} match`}
                         </span>
                     )}
                 </div>
@@ -1031,7 +867,7 @@ export default function Listing() {
                     <button
                         type="button"
                         onClick={() => handleDownload("csv")}
-                        disabled={loading || filtered.length === 0 || Boolean(downloading)}
+                        disabled={loading || total === 0 || Boolean(downloading)}
                         className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#001737] bg-white px-3 text-xs font-semibold text-[#001737] transition hover:bg-gray-50 disabled:opacity-50"
                     >
                         {downloading === "csv" ? <Spinner size="sm" /> : <FiDownload size={14} />} Download CSV
@@ -1039,7 +875,7 @@ export default function Listing() {
                     <button
                         type="button"
                         onClick={() => handleDownload("xlsx")}
-                        disabled={loading || filtered.length === 0 || Boolean(downloading)}
+                        disabled={loading || total === 0 || Boolean(downloading)}
                         className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#001737] px-3 text-xs font-semibold text-white transition hover:bg-[#283A86] disabled:opacity-50"
                     >
                         {downloading === "xlsx" ? <Spinner size="sm" color="white" /> : <FiDownload size={14} />} Download Excel
@@ -1067,8 +903,8 @@ export default function Listing() {
                                     </div>
                                 </td>
                             </tr>
-                        ) : pageItems.length > 0 ? (
-                            pageItems.map((lead) => (
+                        ) : leads.length > 0 ? (
+                            leads.map((lead) => (
                                 <tr key={lead.id} className="border-t align-middle hover:bg-gray-50">
                                     {/* Name / Email */}
                                     <td className="px-3 py-2.5">
@@ -1083,9 +919,9 @@ export default function Listing() {
                                                         <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#62748E]">Guest</span>
                                                     )}
                                                     {/* Unique view: how many enquiries this number sent */}
-                                                    {uniqueOnly && (enquiryCounts[phoneKey(lead)] || 1) > 1 && (
+                                                    {uniqueOnly && lead.enquiry_count > 1 && (
                                                         <span className="whitespace-nowrap rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-[#C2410C]" title="Enquiries from this mobile number">
-                                                            ×{enquiryCounts[phoneKey(lead)]} enquiries
+                                                            ×{lead.enquiry_count} enquiries
                                                         </span>
                                                     )}
                                                 </p>
@@ -1169,7 +1005,7 @@ export default function Listing() {
                         ) : (
                             <tr>
                                 <td colSpan={colCount} className="text-center py-6 text-gray-500">
-                                    {leads.length === 0 ? "No leads found" : "No leads match your filters"}
+                                    {stats.total ? "No leads match your filters" : "No leads found"}
                                 </td>
                             </tr>
                         )}
@@ -1177,17 +1013,9 @@ export default function Listing() {
                 </table>
 
                 {/* PAGINATION */}
-                {!loading && filtered.length > 0 && (
+                {!loading && total > 0 && (
                     <div className="p-3 border-t">
-                        <Pagination
-                            tableProps={tableProps}
-                            sizePerPageList={[
-                                { text: "10", value: 10 },
-                                { text: "20", value: 20 },
-                                { text: "50", value: 50 },
-                                { text: "100", value: 100 },
-                            ]}
-                        />
+                        <Pagination {...paginationProps} />
                     </div>
                 )}
             </div>
@@ -1200,15 +1028,15 @@ export default function Listing() {
                 format={dlFormat}
                 onClose={() => setDlFormat("")}
                 params={exportParams()}
-                count={filtered.length}
-                alreadySold={alreadySold}
-                onDone={(sold) => sold && setReloadKey((key) => key + 1)}
+                count={total}
+                alreadySold={result?.already_sold}
+                onDone={(sold) => sold && reload({ silent: true })}
             />
             <DownloadHistoryModal
                 isOpen={historyOpen}
                 onClose={() => setHistoryOpen(false)}
                 canDelete={canDelete}
-                onChanged={() => setReloadKey((key) => key + 1)}
+                onChanged={() => reload({ silent: true })}
             />
 
             {/* Lead detail */}
