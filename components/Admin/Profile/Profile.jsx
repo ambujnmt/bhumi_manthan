@@ -11,6 +11,7 @@ import MyPlanCard from "./MyPlanCard";
 import ProfilePhotoEditor from "../../Common/ProfilePhotoEditor";
 import MemberIdBadge from "../../Common/MemberIdBadge";
 import BusinessDetailsCard from "../../Common/BusinessDetailsCard";
+import DeleteAccountCard from "../../Common/DeleteAccountCard";
 
 // Same module keys as backend AdminRole::MODULES
 const MODULE_LABELS = {
@@ -586,6 +587,8 @@ export default function Profile() {
                 )}
               </div>
             </div>
+
+            <DeleteAccountCard profile={profile} className="rounded-xl" />
           </div>
         )}
       </div>

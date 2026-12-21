@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Cookies from "js-cookie";
 import { resetFirebaseChat } from "../utils/firebaseChat";
+import { logoutApi } from "../utils/fetchApi";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -178,6 +179,9 @@ export const UserProvider = ({ children }) => {
   // ------------------------------------------------
 
   const logout = () => {
+    // Token stops working on the server too (not waited for: the browser logs out at once)
+    logoutApi(accessToken || Cookies.get("accessToken"));
+
     // Chat: sign out of Firebase so next login gets its own chats
     resetFirebaseChat();
 

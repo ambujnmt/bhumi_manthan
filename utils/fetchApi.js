@@ -87,27 +87,48 @@ export async function loginUser(payload) {
   }
 }
 
-// bhumi--logout
+// bhumi--logout: the token stops working on the server.
+// Never throws: the visitor is logged out in the browser even when the API is down.
+// keepalive: the request finishes even if the page changes right after logout.
 export async function logoutApi(token) {
+  if (!token) return { status: false };
+
   try {
-    const response = await fetch(`${BASE_URL}api/logout`, {
+    const response = await fetch(`${BASE_URL}logout`, {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${token}`,
-        "Accept": "application/json",
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
       },
+      keepalive: true,
     });
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message);
-    }
-
-    return data;
+    return await response.json();
   } catch (error) {
-    throw new Error(error.message);
+    console.error("Logout request failed:", error?.message);
+    return { status: false };
   }
+}
+
+// Delete own account (password confirms it). Throws with the API message.
+export async function deleteMyAccount(password) {
+  const response = await fetch(`${BASE_URL}profile/delete`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${Cookies.get("accessToken")}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ password }),
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok || !data?.status) {
+    throw new Error(data?.message || "Unable to delete your account. Please try again.");
+  }
+
+  return data;
 }
 
 // bhumi-forgot-password
