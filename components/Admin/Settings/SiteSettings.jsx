@@ -6,12 +6,14 @@ import PageTitle from "../../Breadcrumb/PageTitle";
 import HeaderSettings from "./HeaderSettings";
 import FaviconSettings from "./FaviconSettings";
 import FooterSettings from "./FooterSettings";
+import AboutSettings from "./AboutSettings";
 import CmsPageSettings from "./CmsPageSettings";
 import FaqSettings from "./FaqSettings";
 
 const tabs = [
     { key: "header", label: "Header" },
     { key: "footer", label: "Footer" },
+    { key: "about", label: "About Us" },
     { key: "privacy_policy", label: "Privacy Policy" },
     { key: "terms_conditions", label: "Terms & Conditions" },
     { key: "faqs", label: "FAQs" },
@@ -72,6 +74,7 @@ export default function SiteSettings() {
                 </>
             )}
             {tab === "footer" && <FooterSettings />}
+            {tab === "about" && <AboutSettings />}
             {(tab === "privacy_policy" || tab === "terms_conditions") && (
                 <CmsPageSettings key={tab} pageKey={tab} />
             )}

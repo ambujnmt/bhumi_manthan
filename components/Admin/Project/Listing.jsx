@@ -17,6 +17,7 @@ import { LuBuilding2, LuEye, LuLayoutGrid, LuMapPin } from "react-icons/lu";
 import { FaRegTrashCan } from "react-icons/fa6";
 import { FiPlus, FiSearch } from "react-icons/fi";
 import Tmodal from "../../Tmodal/Tmodal";
+import LocationFields from "../PropertyManagement/LocationFields";
 import ImageSizeNote, { PROPERTY_IMAGE_SIZES } from "../PropertyManagement/ImageSizeNote";
 
 const initialForm = {
@@ -164,6 +165,12 @@ export default function Listing() {
         if (value.trim()) setInvalidFields((previous) => previous.filter((id) => id !== name));
     };
 
+    // State / City dropdowns (a new state clears city + locality, a new city clears locality)
+    const handleLocationChange = (patch) => {
+        setForm((previous) => ({ ...previous, ...patch }));
+        setInvalidFields((previous) => previous.filter((id) => !patch[id]));
+    };
+
     // Red border on required fields left empty at submit
     const fieldClass = (id, base = inputClass) =>
         invalidFields.includes(id) ? `${base} !border-red-500 ring-2 ring-red-100` : base;
@@ -194,9 +201,9 @@ export default function Listing() {
         const missing = [
             ["project_image", "Project Image", !editingProject && !imageFile],
             ["name", "Project Name", !form.name.trim()],
-            ["location", "Locality", !String(form.location || "").trim()],
-            ["city", "City", !String(form.city || "").trim()],
             ["state", "State", !String(form.state || "").trim()],
+            ["city", "City", !String(form.city || "").trim()],
+            ["location", "Locality", !String(form.location || "").trim()],
         ].filter(([, , empty]) => empty);
 
         if (missing.length) {
@@ -660,18 +667,16 @@ export default function Listing() {
                         </h4>
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <div>
-                            <label htmlFor="location" className={labelClass}>Locality<span className="ml-1 text-red-500">*</span></label>
-                            <input id="location" name="location" required aria-required="true" value={form.location} onChange={handleChange} placeholder="Wadala" aria-invalid={invalidFields.includes("location")} className={fieldClass("location")} />
-                        </div>
-                        <div>
-                            <label htmlFor="city" className={labelClass}>City<span className="ml-1 text-red-500">*</span></label>
-                            <input id="city" name="city" required aria-required="true" value={form.city} onChange={handleChange} placeholder="Mumbai" aria-invalid={invalidFields.includes("city")} className={fieldClass("city")} />
-                        </div>
-                        <div>
-                            <label htmlFor="state" className={labelClass}>State<span className="ml-1 text-red-500">*</span></label>
-                            <input id="state" name="state" required aria-required="true" value={form.state} onChange={handleChange} placeholder="Maharashtra" aria-invalid={invalidFields.includes("state")} className={fieldClass("state")} />
-                        </div>
+                        <LocationFields
+                            values={form}
+                            onChange={handleLocationChange}
+                            inputClass={inputClass}
+                            labelClass={labelClass}
+                            invalidFields={invalidFields}
+                            locality={
+                                <input id="location" name="location" required aria-required="true" value={form.location} onChange={handleChange} placeholder="Wadala" aria-invalid={invalidFields.includes("location")} className={fieldClass("location")} />
+                            }
+                        />
                     </div>
                     </div>
 

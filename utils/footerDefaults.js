@@ -8,6 +8,9 @@ export const VIDEO_TOUR_LINK = { title: "Video Tour", href: "/web/videoTour" };
 // Loans & Finance page ("Coming Soon" for now): every link of that footer column opens it
 export const LOANS_FINANCE_PATH = "/web/loansFinance";
 
+// About Us page
+export const ABOUT_PATH = "/web/about";
+
 const footerDefaults = {
   logo: "/assets/img/footer-logo.png",
 
@@ -26,7 +29,7 @@ const footerDefaults = {
     {
       title: "Quick Links",
       links: [
-        { title: "About Us", href: "#" },
+        { title: "About Us", href: ABOUT_PATH },
         { title: "Contact Us", href: "/user/cms/contactUs" },
         { title: "Careers", href: "#" },
         { title: "Blog & Articles", href: "/web/blog" },
@@ -107,6 +110,18 @@ const withLoansFinance = (columns) =>
     };
   });
 
+// "About Us" saved before the page existed ("#" / empty) opens the About page.
+// A real link set by admin is kept.
+const withAbout = (columns) =>
+  columns.map((column) => ({
+    ...column,
+    links: (column?.links || []).map((link) =>
+      /^about( us)?$/i.test(String(link?.title || "").trim()) && ["", "#"].includes(String(link?.href || "").trim())
+        ? { ...link, href: ABOUT_PATH }
+        : link
+    ),
+  }));
+
 // Saved settings on top of defaults (missing keys -> default)
 export const mergeFooter = (saved) => {
   if (!saved) return { ...footerDefaults, columns: withLoansFinance(footerDefaults.columns) };
@@ -117,7 +132,7 @@ export const mergeFooter = (saved) => {
     logo: saved.logo || footerDefaults.logo,
     social: { ...footerDefaults.social, ...(saved.social || {}) },
     contact: { ...footerDefaults.contact, ...(saved.contact || {}) },
-    columns: withLoansFinance(Array.isArray(saved.columns) ? withVideoTour(saved.columns) : footerDefaults.columns),
+    columns: withLoansFinance(Array.isArray(saved.columns) ? withAbout(withVideoTour(saved.columns)) : footerDefaults.columns),
     bottom_links: Array.isArray(saved.bottom_links) ? saved.bottom_links : footerDefaults.bottom_links,
   };
 };

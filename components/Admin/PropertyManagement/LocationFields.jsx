@@ -6,19 +6,24 @@ import LocalityInput from "./LocalityInput";
 import SearchableSelect from "./SearchableSelect";
 
 /**
- * State -> City -> Locality / Sector (property form)
+ * State -> City -> Locality / Sector (property form, project form)
  * State & City dropdowns come from states / cities table.
  * Locality: saved localities of city + OpenStreetMap suggestions (<LocalityInput />);
  * a new one is saved to localities table by backend when the property is saved.
  *
  * values = { state, city, location } (names, same as property columns)
  * onChange(patch) -> merge into form
+ * locality: own locality input in place of <LocalityInput />
+ * invalidFields: names shown with a red border (["state", "city"])
  */
-export default function LocationFields({ values, onChange, inputClass, labelClass }) {
+export default function LocationFields({ values, onChange, inputClass, labelClass, locality = null, invalidFields = [] }) {
     const [states, setStates] = useState([]);
     const [statesLoading, setStatesLoading] = useState(true);
     const [cities, setCities] = useState([]);
     const [citiesLoading, setCitiesLoading] = useState(false);
+
+    const buttonClass = (name) =>
+        invalidFields.includes(name) ? "py-2.5 !border-red-500 ring-2 ring-red-100" : "py-2.5";
 
     const selectedState = states.find((s) => s.name === values.state);
     const selectedCity = cities.find((c) => c.name === values.city);
@@ -71,6 +76,7 @@ export default function LocationFields({ values, onChange, inputClass, labelClas
                     placeholder="Select State"
                     searchPlaceholder="Search state..."
                     emptyText="No state found"
+                    buttonClassName={buttonClass("state")}
                     loading={statesLoading}
                     required
                 />
@@ -106,6 +112,7 @@ export default function LocationFields({ values, onChange, inputClass, labelClas
                     }
                     searchPlaceholder="Search city..."
                     emptyText="No city found"
+                    buttonClassName={buttonClass("city")}
                     loading={citiesLoading}
                     disabled={!selectedState}
                     required
@@ -122,12 +129,14 @@ export default function LocationFields({ values, onChange, inputClass, labelClas
                 <label htmlFor="location" className={labelClass}>
                     Locality / Sector<span className="ml-1 text-red-500">*</span>
                 </label>
-                <LocalityInput
-                    city={selectedCity}
-                    value={values.location}
-                    onChange={(location) => onChange({ location })}
-                    inputClass={inputClass}
-                />
+                {locality || (
+                    <LocalityInput
+                        city={selectedCity}
+                        value={values.location}
+                        onChange={(location) => onChange({ location })}
+                        inputClass={inputClass}
+                    />
+                )}
             </div>
         </>
     );

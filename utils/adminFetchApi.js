@@ -713,6 +713,53 @@ export const saveFooter = async (formData) => {
   return data;
 };
 
+// bhumi-admin-about-settings
+export const getAdminAbout = async () => {
+  const token = Cookies.get("accessToken") || Cookies.get("token");
+
+  const response = await fetch(`${BASE_URL}admin/settings/about`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data?.message);
+  }
+
+  return data;
+};
+
+// bhumi-admin-about-update (formData: data JSON, image, remove_image, or reset=1)
+export const saveAbout = async (formData) => {
+  const token = Cookies.get("accessToken") || Cookies.get("token");
+
+  const response = await fetch(`${BASE_URL}admin/settings/about`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok || data.status !== true) {
+    const validationErrors = data.errors
+      ? Object.values(data.errors).flat().join(" ")
+      : "";
+
+    throw new Error(validationErrors || data.message);
+  }
+
+  return data;
+};
+
 // bhumi-admin-cms-page-update (key = privacy_policy | terms_conditions)
 export const savePageSetting = async (key, payload) => {
   const token = Cookies.get("accessToken") || Cookies.get("token");

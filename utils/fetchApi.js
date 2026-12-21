@@ -440,6 +440,9 @@ const getSettingsJson = (path) =>
 // bhumi-footer-settings (frontend)
 export const getFooter = () => getSettingsJson("settings/footer");
 
+// About Us page text (about = null: not saved, page uses its default text)
+export const getAbout = () => getSettingsJson("settings/about");
+
 /*
 |--------------------------------------------------------------------------
 | CMS pages (Contact Us, Privacy Policy, Terms, FAQs)
