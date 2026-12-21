@@ -5,6 +5,7 @@ import { Spinner } from "@heroui/react";
 import { useRouter } from "next/router";
 import { getProfile, updateProfile } from "../../../utils/fetchApi";
 import ProfilePhotoEditor from "../../Common/ProfilePhotoEditor";
+import DeleteAccountCard from "../../Common/DeleteAccountCard";
 import { useUser } from "../../../context/UserContext";
 import { showToast } from "../../../store/toast";
 import { subscribeChatUnread } from "../../../utils/firebaseChat";
@@ -306,6 +307,8 @@ function ProfileDetails({ profile, onProfileUpdated }) {
           </div>
         </section>
       </div>
+
+      <DeleteAccountCard profile={profile} className="rounded-2xl" />
     </div>
   );
 }
