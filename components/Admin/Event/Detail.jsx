@@ -88,6 +88,47 @@ const Row = ({ label, children }) => (
     </div>
 );
 
+const RECENT_DAYS = 30;
+
+// Response to the event, counted from its registrations
+const Performance = ({ items, footfall }) => {
+    const seats = (item) => Number(item.attendees) || 1;
+    const attendees = items.reduce((sum, item) => sum + seats(item), 0);
+    const since = Date.now() - RECENT_DAYS * 86400000;
+    const recent = items.filter((item) => new Date(item.created_at).getTime() >= since).length;
+    // Same person can register again: last 10 digits of the phone
+    const people = new Set(items.map((item) => String(item.phone || "").replace(/\D/g, "").slice(-10)).filter(Boolean)).size;
+    const last = items.reduce((latest, item) => (!latest || item.created_at > latest ? item.created_at : latest), null);
+
+    const tiles = [
+        { label: "Registrations", value: items.length, note: "All time" },
+        { label: "Recent", value: recent, note: `Last ${RECENT_DAYS} days` },
+        { label: "Total Attendees", value: attendees, note: footfall ? `Expected: ${footfall}` : "People coming" },
+        { label: "Unique People", value: people, note: "By phone number" },
+    ];
+
+    return (
+        <div className="col-span-12 rounded-lg border border-gray-200 bg-white p-4 sm:p-5">
+            <div className="mb-[12px] flex flex-wrap items-center justify-between gap-2">
+                <h3 className="mb-0 text-sm font-semibold text-[#283A86]">Performance</h3>
+                <p className="mb-0 text-xs text-gray-500">
+                    {last ? `Last registration: ${formatDateTime(last)}` : "No registrations yet"}
+                </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-[10px] lg:grid-cols-4">
+                {tiles.map(({ label, value, note }) => (
+                    <div key={label} className="min-w-0 rounded-lg bg-[#F6F8FC] p-[14px]">
+                        <p className="mb-0 text-[13px] text-gray-600">{label}</p>
+                        <p className="mb-0 mt-1 text-2xl font-bold leading-tight text-[#001737]">{value.toLocaleString("en-IN")}</p>
+                        <p className="mb-0 mt-1 text-xs text-gray-500">{note}</p>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+};
+
 // Registrations / enquiries sent from this event's page on the website
 const Registrations = ({ items }) => {
     const totalAttendees = items.reduce((sum, item) => sum + (Number(item.attendees) || 1), 0);
@@ -227,7 +268,9 @@ export default function Detail() {
                     </button>
                 </div>
             ) : (
-                <div className="mt-[20px] grid grid-cols-12 gap-5">
+                <div className="mt-[20px] grid grid-cols-12 gap-[20px]">
+                    <Performance items={event.registrations || []} footfall={event.expected_footfall_label} />
+
                     <div className="col-span-12 overflow-hidden rounded-lg border border-gray-200 bg-white xl:col-span-8">
                         {/* Images */}
                         {images.length > 0 && (
