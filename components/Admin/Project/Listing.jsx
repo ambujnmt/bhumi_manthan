@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { actionButtonClass } from "../actionButtonClass";
 import { useAdminPermission } from "../../../utils/adminPermissions";
@@ -8,8 +8,9 @@ import AddedBy from "../AddedBy";
 import ApprovalBadge from "../PropertyManagement/ApprovalBadge";
 import PageTitle from "../../Breadcrumb/PageTitle";
 import { Spinner, Tooltip } from "@heroui/react";
-import { deleteProject, getAdminProjects, saveProject } from "../../../utils/adminFetchApi";
+import { deleteProject, getAdminProjectDetail, getAdminProjects, saveProject } from "../../../utils/adminFetchApi";
 import { showToast } from "../../../store/toast";
+import useAdminPagedList from "../../../utils/useAdminPagedList";
 import Pagination from "../../Pagination/Pagination";
 import { FaPen, FaRegImage } from "react-icons/fa";
 import { LuBuilding2, LuEye, LuLayoutGrid, LuMapPin } from "react-icons/lu";
@@ -58,15 +59,23 @@ export const formatPrice = (value) => {
 
 export default function Listing() {
     const can = useAdminPermission();
-    const [projects, setProjects] = useState([]);
-    const [loading, setLoading] = useState(true);
 
-    // Search
-    const [search, setSearch] = useState("");
-
-    // Pagination
-    const [pageIndex, setPageIndex] = useState(0);
-    const [pageSize, setPageSize] = useState(48);
+    // Projects of the current page (search + pages come from the API)
+    const {
+        items: projects,
+        setItems: setProjects,
+        loading,
+        total,
+        from,
+        to,
+        search,
+        setSearch,
+        reload,
+        paginationProps,
+    } = useAdminPagedList(async (query) => {
+        const res = await getAdminProjects(query);
+        return { items: res?.data?.projects, pagination: res?.data?.pagination };
+    });
 
     // Add / Edit Modal
     const [formModalOpen, setFormModalOpen] = useState(false);
@@ -84,30 +93,6 @@ export default function Listing() {
     const [selectedProject, setSelectedProject] = useState(null);
     const [deleteLoading, setDeleteLoading] = useState(false);
 
-    // Fetch Projects
-    const fetchProjects = async () => {
-        setLoading(true);
-
-        try {
-            const res = await getAdminProjects();
-
-            setProjects(
-                res?.status && Array.isArray(res?.data?.projects)
-                    ? res.data.projects
-                    : []
-            );
-        } catch (error) {
-            console.error("Failed to fetch projects:", error);
-            setProjects([]);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        fetchProjects();
-    }, []);
-
     // Opened from Project Requests "Edit" (?edit=ID&from=request): open that project's edit form,
     // and go back to Project Requests after save / close
     const router = useRouter();
@@ -116,56 +101,18 @@ export default function Listing() {
     const [autoOpened, setAutoOpened] = useState(false);
 
     useEffect(() => {
-        if (autoOpened || loading || !editId) return;
+        if (autoOpened || !editId) return;
 
-        const project = projects.find((item) => String(item.id) === String(editId));
         setAutoOpened(true);
 
-        if (project) {
-            openEditModal(project);
-        } else {
-            showToast("Project not found.", "error");
-        }
+        // From the detail API: the project can be on any page of the list
+        getAdminProjectDetail(editId)
+            .then((res) => openEditModal(res.data.project))
+            .catch((error) => showToast(error?.message || "Project not found.", "error"));
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [loading, projects, editId, autoOpened]);
+    }, [editId, autoOpened]);
 
     const backToRequests = () => router.push("/admin/projectRequest/requestList");
-
-    // Search Filter
-    const filteredProjects = useMemo(() => {
-        if (!search) return projects;
-
-        return projects.filter((project) =>
-            `${project?.name ?? ""} ${project?.builder_name ?? ""} ${project?.location ?? ""} ${project?.city ?? ""}`
-                .toLowerCase()
-                .includes(search.toLowerCase())
-        );
-    }, [projects, search]);
-
-    // Pagination Calculation
-    const pageCount = Math.ceil(filteredProjects.length / pageSize);
-
-    const currentPageProjects = useMemo(() => {
-        const start = pageIndex * pageSize;
-        return filteredProjects.slice(start, start + pageSize);
-    }, [filteredProjects, pageIndex, pageSize]);
-
-    const tableProps = {
-        pageCount,
-        pageOptions: Array.from({ length: pageCount }),
-        state: { pageIndex, pageSize },
-        gotoPage: (page) => setPageIndex(page),
-        setPageSize: (size) => {
-            setPageSize(size);
-            setPageIndex(0);
-        },
-    };
-
-    const sizePerPageList = [
-        { text: "12", value: 12 },
-        { text: "24", value: 24 },
-        { text: "48", value: 48 },
-    ];
 
     // Open Add Modal
     const openAddModal = () => {
@@ -299,7 +246,7 @@ export default function Listing() {
                 return;
             }
 
-            fetchProjects();
+            reload();
         } catch (error) {
             setFormError(error?.message || "Something went wrong while saving the project.");
             showToast(error?.message || "Something went wrong while saving the project.", "error");
@@ -342,9 +289,7 @@ export default function Listing() {
         try {
             const res = await deleteProject(selectedProject.id);
 
-            setProjects((previous) =>
-                previous.filter((project) => project.id !== selectedProject.id)
-            );
+            reload({ silent: true });
 
             setDeleteModalOpen(false);
             setSelectedProject(null);
@@ -377,10 +322,7 @@ export default function Listing() {
                         type="search"
                         placeholder="Search by project, builder, location..."
                         value={search}
-                        onChange={(e) => {
-                            setSearch(e.target.value);
-                            setPageIndex(0);
-                        }}
+                        onChange={(e) => setSearch(e.target.value)}
                         className="h-10 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-sm text-[#1A1F36] outline-none transition focus:border-[#E87722] focus:ring-2 focus:ring-orange-100"
                     />
                 </div>
@@ -398,9 +340,9 @@ export default function Listing() {
             </div>
 
             {/* Count */}
-            {!loading && filteredProjects.length > 0 && (
+            {!loading && total > 0 && (
                 <p className="mb-2 text-sm text-[#62748E]">
-                    Showing {pageIndex * pageSize + 1}–{Math.min((pageIndex + 1) * pageSize, filteredProjects.length)} of {filteredProjects.length} projects
+                    Showing {from}–{to} of {total} projects
                 </p>
             )}
 
@@ -419,9 +361,9 @@ export default function Listing() {
                         </div>
                     ))}
                 </div>
-            ) : currentPageProjects.length > 0 ? (
+            ) : projects.length > 0 ? (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                    {currentPageProjects.map((project) => {
+                    {projects.map((project) => {
                         const address = [project.location, project.city, project.state].filter(Boolean).join(", ");
                         const price = project.price_label || (project.starting_price ? `${formatPrice(project.starting_price)} onwards` : "");
                         const isReady = project.launch_status?.toLowerCase().includes("ready");
@@ -580,12 +522,9 @@ export default function Listing() {
             )}
 
             {/* Pagination */}
-            {!loading && filteredProjects.length > 0 && (
+            {!loading && total > 0 && (
                 <div className="mt-4 rounded-xl border border-gray-100 bg-white p-3 shadow-sm">
-                    <Pagination
-                        tableProps={tableProps}
-                        sizePerPageList={sizePerPageList}
-                    />
+                    <Pagination {...paginationProps} />
                 </div>
             )}
 

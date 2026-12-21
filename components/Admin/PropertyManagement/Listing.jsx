@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { actionButtonClass, dangerActionButtonClass } from "../actionButtonClass";
 import { useAdminPermission } from "../../../utils/adminPermissions";
 import AddedBy from "../AddedBy";
@@ -40,71 +40,77 @@ export default function Listing() {
     // Deleted Properties Toggle
     const [showDeleted, setShowDeleted] = useState(false);
 
-    // Search
+    // Search (sent to the API shortly after typing stops)
     const [search, setSearch] = useState("");
+    const [searchTerm, setSearchTerm] = useState("");
 
-    // Pagination
+    // Pagination (server side)
     const [pageIndex, setPageIndex] = useState(0);
-    const [pageSize, setPageSize] = useState(48);
+    const [pageSize, setPageSize] = useState(30);
+    const [total, setTotal] = useState(0);
+    const [pageCount, setPageCount] = useState(0);
+    const [reloadKey, setReloadKey] = useState(0);
 
-    // Fetch Properties
     useEffect(() => {
+        const term = search.trim();
+        if (term === searchTerm) return;
+
+        const timer = setTimeout(() => {
+            setSearchTerm(term);
+            setPageIndex(0);
+        }, 400);
+
+        return () => clearTimeout(timer);
+    }, [search, searchTerm]);
+
+    // Fetch Properties (current page)
+    useEffect(() => {
+        let ignore = false;
+
         const fetchProperties = async () => {
             setLoading(true);
 
             try {
-                const res = await getAdminProperties(showDeleted);
+                const res = await getAdminProperties({
+                    deleted: showDeleted,
+                    page: pageIndex + 1,
+                    perPage: pageSize,
+                    search: searchTerm,
+                });
 
-                if (res?.status && Array.isArray(res?.data?.properties)) {
-                    setProperties(res.data.properties);
-                    saveCachedProperties(res.data.properties);
-                } else {
-                    setProperties([]);
+                // A newer page / search was requested meanwhile
+                if (ignore) return;
+
+                const list = Array.isArray(res?.data?.properties) ? res.data.properties : [];
+                const lastPage = res?.data?.pagination?.last_page ?? 1;
+
+                // Last item of the last page was deleted / restored -> go to the new last page
+                if (pageIndex + 1 > lastPage) {
+                    setPageIndex(lastPage - 1);
+                    return;
                 }
+
+                setProperties(list);
+                setTotal(res?.data?.pagination?.total ?? list.length);
+                setPageCount(lastPage);
+                saveCachedProperties(list);
             } catch (error) {
+                if (ignore) return;
                 console.error("Failed to fetch properties:", error);
                 setProperties([]);
+                setTotal(0);
+                setPageCount(0);
             } finally {
-                setLoading(false);
+                if (!ignore) setLoading(false);
             }
         };
 
         fetchProperties();
-    }, [showDeleted]);
 
-    // Search Filter
-    const filteredProperties = useMemo(() => {
-        const propertyList = Array.isArray(properties)
-            ? properties
-            : [];
-
-        if (!search) return propertyList;
-
-        return propertyList.filter((property) =>
-            `${property?.title ?? ""}
-            ${property?.property_id ?? ""}
-            ${property?.location ?? ""}
-            ${property?.city ?? ""}
-            ${property?.property_type ?? ""}
-            ${property?.listing_type ?? ""}`
-                .toLowerCase()
-                .includes(search.toLowerCase())
-        );
-    }, [properties, search]);
-
-    // Pagination Calculation
-    const pageCount = Math.ceil(
-        filteredProperties.length / pageSize
-    );
-
-    const currentPageProperties = useMemo(() => {
-        const start = pageIndex * pageSize;
-
-        return filteredProperties.slice(
-            start,
-            start + pageSize
-        );
-    }, [filteredProperties, pageIndex, pageSize]);
+        return () => {
+            ignore = true;
+        };
+    }, [showDeleted, pageIndex, pageSize, searchTerm, reloadKey]);
 
     // Pagination Adapter
     const tableProps = {
@@ -115,7 +121,7 @@ export default function Listing() {
             pageSize,
         },
 
-        gotoPage: (page) => setPageIndex(page),
+        gotoPage: (page) => setPageIndex(Math.min(Math.max(page, 0), Math.max(pageCount - 1, 0))),
 
         setPageSize: (size) => {
             setPageSize(size);
@@ -124,9 +130,9 @@ export default function Listing() {
     };
 
     const sizePerPageList = [
-        { text: "12", value: 12 },
-        { text: "24", value: 24 },
-        { text: "48", value: 48 },
+        { text: "30", value: 30 },
+        { text: "60", value: 60 },
+        { text: "90", value: 90 },
     ];
 
     // Delete Click
@@ -146,7 +152,7 @@ export default function Listing() {
                 : await permanentDeleteProperty(property.id);
 
             // Either way it leaves the trash list
-            setProperties((prev) => prev.filter((item) => item.id !== property.id));
+            setReloadKey((prev) => prev + 1);
             setTrashAction(null);
             showToast(res?.message || (type === "restore" ? "Property restored." : "Property permanently deleted."));
         } catch (error) {
@@ -170,12 +176,8 @@ export default function Listing() {
         try {
             const res = await deleteProperty(selectedProperty.id);
 
-            // Remove soft deleted property from list
-            setProperties((prev) =>
-                prev.filter(
-                    (property) => property.id !== selectedProperty.id
-                )
-            );
+            // Reload the page: the next property moves up into the free place
+            setReloadKey((prev) => prev + 1);
 
             setDeleteModalOpen(false);
             setSelectedProperty(null);
@@ -227,7 +229,6 @@ export default function Listing() {
                         value={search}
                         onChange={(e) => {
                             setSearch(e.target.value);
-                            setPageIndex(0);
                         }}
                         className="h-10 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-sm text-[#1A1F36] outline-none transition focus:border-[#E87722] focus:ring-2 focus:ring-orange-100"
                     />
@@ -241,6 +242,7 @@ export default function Listing() {
                         onClick={() => {
                             setShowDeleted((prev) => !prev);
                             setSearch("");
+                            setSearchTerm("");
                             setPageIndex(0);
                         }}
                         className={`flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold shadow-sm transition
@@ -272,8 +274,8 @@ export default function Listing() {
             {/* Count */}
             {!loading && (
                 <p className="mb-2 text-sm text-[#62748E]">
-                    {filteredProperties.length > 0
-                        ? `Showing ${pageIndex * pageSize + 1}–${Math.min((pageIndex + 1) * pageSize, filteredProperties.length)} of ${filteredProperties.length} properties`
+                    {total > 0
+                        ? `Showing ${pageIndex * pageSize + 1}–${Math.min((pageIndex + 1) * pageSize, total)} of ${total} properties`
                         : ""}
                 </p>
             )}
@@ -294,9 +296,9 @@ export default function Listing() {
                         </div>
                     ))}
                 </div>
-            ) : currentPageProperties.length > 0 ? (
+            ) : properties.length > 0 ? (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                    {currentPageProperties.map((property) => {
+                    {properties.map((property) => {
                         const address = [property.location, property.city, property.state]
                             .filter(Boolean)
                             .join(", ");
@@ -507,7 +509,7 @@ export default function Listing() {
             )}
 
             {/* Pagination */}
-            {!loading && filteredProperties.length > 0 && (
+            {!loading && total > 0 && (
                 <div className="mt-4 rounded-xl border border-gray-100 bg-white p-3 shadow-sm">
                     <Pagination
                         tableProps={tableProps}

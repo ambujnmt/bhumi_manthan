@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useState } from "react";
 import { actionButtonClass } from "../actionButtonClass";
 import { useAdminPermission } from "../../../utils/adminPermissions";
 import PageTitle from "../../Breadcrumb/PageTitle";
 import { Link, Spinner, Tooltip } from "@heroui/react";
 import { deleteBlog, getAdminBlogs, saveBlog } from "../../../utils/adminFetchApi";
 import { showToast } from "../../../store/toast";
+import useAdminPagedList from "../../../utils/useAdminPagedList";
 import Pagination from "../../Pagination/Pagination";
 import { AiOutlineEye } from "react-icons/ai";
 import { FaPen } from "react-icons/fa";
@@ -28,80 +29,25 @@ export const formatBlogDate = (value) => {
 
 export default function Listing() {
     const can = useAdminPermission();
-    const [blogs, setBlogs] = useState([]);
-    const [loading, setLoading] = useState(true);
 
-    // Search
-    const [search, setSearch] = useState("");
-
-    // Pagination
-    const [pageIndex, setPageIndex] = useState(0);
-    const [pageSize, setPageSize] = useState(10);
+    // Blogs of the current page (search + pages come from the API)
+    const {
+        items: blogs,
+        setItems: setBlogs,
+        loading,
+        search,
+        setSearch,
+        reload,
+        paginationProps,
+    } = useAdminPagedList(async (query) => {
+        const res = await getAdminBlogs(query);
+        return { items: res?.data?.blogs, pagination: res?.data?.pagination };
+    });
 
     // Delete Modal
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [selectedBlog, setSelectedBlog] = useState(null);
     const [deleteLoading, setDeleteLoading] = useState(false);
-
-    // Fetch Blogs
-    useEffect(() => {
-        const fetchBlogs = async () => {
-            setLoading(true);
-
-            try {
-                const res = await getAdminBlogs();
-
-                setBlogs(
-                    res?.status && Array.isArray(res?.data?.blogs)
-                        ? res.data.blogs
-                        : []
-                );
-            } catch (error) {
-                console.error("Failed to fetch blogs:", error);
-                setBlogs([]);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchBlogs();
-    }, []);
-
-    // Search Filter
-    const filteredBlogs = useMemo(() => {
-        if (!search) return blogs;
-
-        return blogs.filter((blog) =>
-            `${blog?.title ?? ""} ${blog?.category ?? ""} ${blog?.author_name ?? ""}`
-                .toLowerCase()
-                .includes(search.toLowerCase())
-        );
-    }, [blogs, search]);
-
-    // Pagination Calculation
-    const pageCount = Math.ceil(filteredBlogs.length / pageSize);
-
-    const currentPageBlogs = useMemo(() => {
-        const start = pageIndex * pageSize;
-        return filteredBlogs.slice(start, start + pageSize);
-    }, [filteredBlogs, pageIndex, pageSize]);
-
-    const tableProps = {
-        pageCount,
-        pageOptions: Array.from({ length: pageCount }),
-        state: { pageIndex, pageSize },
-        gotoPage: (page) => setPageIndex(page),
-        setPageSize: (size) => {
-            setPageSize(size);
-            setPageIndex(0);
-        },
-    };
-
-    const sizePerPageList = [
-        { text: "10", value: 10 },
-        { text: "25", value: 25 },
-        { text: "50", value: 50 },
-    ];
 
     // Scheduled = published in future
     const isScheduled = (blog) =>
@@ -143,9 +89,7 @@ export default function Listing() {
         try {
             const res = await deleteBlog(selectedBlog.id);
 
-            setBlogs((previous) =>
-                previous.filter((blog) => blog.id !== selectedBlog.id)
-            );
+            reload({ silent: true });
 
             setDeleteModalOpen(false);
             setSelectedBlog(null);
@@ -173,10 +117,7 @@ export default function Listing() {
                     type="search"
                     placeholder="Search by title, category, author..."
                     value={search}
-                    onChange={(e) => {
-                        setSearch(e.target.value);
-                        setPageIndex(0);
-                    }}
+                    onChange={(e) => setSearch(e.target.value)}
                     className="w-full sm:w-1/3 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[rgb(232,119,34)]"
                 />
 
@@ -211,8 +152,8 @@ export default function Listing() {
                                     </div>
                                 </td>
                             </tr>
-                        ) : currentPageBlogs.length > 0 ? (
-                            currentPageBlogs.map((blog) => (
+                        ) : blogs.length > 0 ? (
+                            blogs.map((blog) => (
                                 <tr key={blog.id} className="border-t hover:bg-gray-50/60">
                                     <td className="px-4 py-3">
                                         <div className="flex items-center gap-3">
@@ -341,10 +282,7 @@ export default function Listing() {
 
                 {/* Pagination */}
                 <div className="p-3 border-t">
-                    <Pagination
-                        tableProps={tableProps}
-                        sizePerPageList={sizePerPageList}
-                    />
+                    <Pagination {...paginationProps} />
                 </div>
             </div>
 

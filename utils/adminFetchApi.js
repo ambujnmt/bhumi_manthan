@@ -192,12 +192,16 @@ export async function createProperty(formData) {
     }
 }
 
-// bhumi-admin-property-list (active + inactive)
-export const getAdminProperties = async (deleted = false) => {
+// bhumi-admin-property-list (active + inactive), one page at a time
+export const getAdminProperties = async ({ deleted = false, page = 1, perPage = 30, search = "" } = {}) => {
   const token = Cookies.get("accessToken") || Cookies.get("token");
 
   // compact=1: list cards only (no description / SEO text / gallery) -> faster load
-  const response = await fetch(`${BASE_URL}admin/properties/all?compact=1${deleted ? "&deleted=1" : ""}`, {
+  const params = new URLSearchParams({ compact: "1", page: String(page), per_page: String(perPage) });
+  if (deleted) params.set("deleted", "1");
+  if (search) params.set("search", search);
+
+  const response = await fetch(`${BASE_URL}admin/properties/all?${params}`, {
     method: "GET",
     headers: {
       "Content-Type": "application/json",
@@ -393,11 +397,43 @@ export const deleteBanner = async (bannerId) => {
   return data;
 };
 
-// bhumi-admin-project-list
-export const getAdminProjects = async () => {
+// Query of a paged admin list: ?page=1&per_page=30&search=... (empty values are left out)
+const pageQuery = ({ page = 1, perPage = 30, ...filters } = {}) => {
+  const params = new URLSearchParams({ page: String(page), per_page: String(perPage) });
+
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") params.set(key, String(value));
+  });
+
+  return `?${params}`;
+};
+
+// bhumi-admin-project-detail
+export const getAdminProjectDetail = async (projectId) => {
   const token = Cookies.get("accessToken") || Cookies.get("token");
 
-  const response = await fetch(`${BASE_URL}admin/projects/all`, {
+  const response = await fetch(`${BASE_URL}admin/projects/detail/${projectId}`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data?.message);
+  }
+
+  return data;
+};
+
+// bhumi-admin-project-list ({ page, perPage, search })
+export const getAdminProjects = async (query) => {
+  const token = Cookies.get("accessToken") || Cookies.get("token");
+
+  const response = await fetch(`${BASE_URL}admin/projects/all${pageQuery(query)}`, {
     method: "GET",
     headers: {
       Accept: "application/json",
@@ -465,11 +501,11 @@ export const deleteProject = async (projectId) => {
   return data;
 };
 
-// bhumi-admin-blog-list
-export const getAdminBlogs = async () => {
+// bhumi-admin-blog-list ({ page, perPage, search })
+export const getAdminBlogs = async (query) => {
   const token = Cookies.get("accessToken") || Cookies.get("token");
 
-  const response = await fetch(`${BASE_URL}admin/blogs/all`, {
+  const response = await fetch(`${BASE_URL}admin/blogs/all${pageQuery(query)}`, {
     method: "GET",
     headers: {
       Accept: "application/json",
@@ -757,11 +793,12 @@ export const saveHeaderLogo = async (formData) => {
   return data;
 };
 
-// bhumi-admin-inbox (type = "contact-messages" | "enquiries")
-export const getAdminInbox = async (type) => {
+// bhumi-admin-inbox (type = "contact-messages" | "enquiries": pass { page, perPage, search, is_read };
+// "event-enquiries" | "subscribers": full list, no query)
+export const getAdminInbox = async (type, query) => {
   const token = Cookies.get("accessToken") || Cookies.get("token");
 
-  const response = await fetch(`${BASE_URL}admin/${type}/all`, {
+  const response = await fetch(`${BASE_URL}admin/${type}/all${query ? pageQuery(query) : ""}`, {
     method: "GET",
     headers: {
       Accept: "application/json",
@@ -1284,7 +1321,8 @@ export const rejectReview = (reviewId, note = "") => adminJsonRequest(`reviews/r
 export const deleteReview = (reviewId) => adminJsonRequest(`reviews/delete/${reviewId}`, "DELETE");
 
 // bhumi-admin-leads (property / project enquiry + seller / broker "Get Number")
-export const getAdminLeads = () => adminJsonRequest("leads/all");
+// query: { page, perPage, q + the filters of downloadLeads }
+export const getAdminLeads = (query) => adminJsonRequest(`leads/all${pageQuery(query)}`);
 
 export const updateLeadStatus = (leadId, status) => adminJsonRequest(`leads/status/${leadId}`, "POST", { status });
 
@@ -1394,7 +1432,7 @@ export const permanentDeleteProperty = (propertyId) => adminJsonRequest(`propert
 
 // bhumi-admin-leads-export: CSV / Excel with the Leads page filters
 // params: { format: "csv" | "xlsx", type, status, period: today|month|year|custom, from, to, q,
-//   state, city, category, property_type, listing_type, unique,
+//   state, city, category, property_type, listing_type, unique, max_id (newest lead of the list),
 //   selling: sold_to_id | sold_to_name, sold_to_phone, sale_amount, sale_note;  export_id = download a sold file again }
 // fileLabel: buyer name for the file name
 export const downloadLeads = async (params = {}, fileLabel = "") => {
@@ -1407,19 +1445,13 @@ export const downloadLeads = async (params = {}, fileLabel = "") => {
     Authorization: `Bearer ${token}`,
   };
 
-  // lead_ids (exact leads shown on the page) -> POST body (too many for a URL); else GET with filters
-  const response = Array.isArray(clean.lead_ids)
-    ? await fetch(`${BASE_URL}admin/leads/export`, {
-      method: "POST",
-      headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify(clean),
-      cache: "no-store",
-    })
-    : await fetch(`${BASE_URL}admin/leads/export?${new URLSearchParams(clean).toString()}`, {
-      method: "GET",
-      headers,
-      cache: "no-store",
-    });
+  // POST: selling saves a record, and buyer details stay out of the URL
+  const response = await fetch(`${BASE_URL}admin/leads/export`, {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(clean),
+    cache: "no-store",
+  });
 
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
