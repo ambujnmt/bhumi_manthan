@@ -9,16 +9,24 @@ export async function registerUser(payload) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Accept: "application/json",
       },
       body: JSON.stringify(payload),
     });
 
-    const data = await res.json();
+    // Server error page (HTML / empty) -> readable message instead of a crash
+    const data = await res.json().catch(() => null);
+    if (!data) {
+      return {
+        status: false,
+        message: `Registration failed (server error ${res.status}). Please try again.`,
+      };
+    }
     return data;
   } catch (error) {
     return {
       status: false,
-      message: "Something went wrong. Please try again.",
+      message: "Server se connect nahi ho pa raha. Please check your internet / backend and try again.",
     };
   }
 }
