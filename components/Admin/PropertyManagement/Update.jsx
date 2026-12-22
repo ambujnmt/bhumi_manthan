@@ -13,6 +13,7 @@ import LocationFields from "./LocationFields";
 import CategoryFields from "./CategoryFields";
 import PropertyVideoField, { appendVideo, emptyVideo, videoFromProperty } from "./PropertyVideoField";
 import PropertySeoFields from "./PropertySeoFields";
+import AmenitiesField, { amenitiesFromProperty, appendAmenities } from "./AmenitiesField";
 import ReraField, { formatRera, validateRera } from "./ReraField";
 import ImageSizeNote, { PROPERTY_IMAGE_SIZES } from "./ImageSizeNote";
 import FilePreview from "./FilePreview";
@@ -317,6 +318,7 @@ export default function Update() {
     // New "Add More" image slots
     const [extraImages, setExtraImages] = useState([]);
     const [video, setVideo] = useState(emptyVideo);
+    const [amenities, setAmenities] = useState([]); // ["Lift", "Gym", ...]
 
     // Saved single images marked for removal (sent as remove_images[])
     const [removedImages, setRemovedImages] = useState([]);
@@ -368,6 +370,7 @@ export default function Update() {
         setExtraImages(fillSlots([], saved.length));
         setRemovedImages([]);
         setVideo(videoFromProperty(data));
+        setAmenities(amenitiesFromProperty(data.amenities));
         setGeoStatus("");
 
         savedAddressRef.current = [
@@ -623,6 +626,7 @@ export default function Update() {
             });
 
             appendVideo(formData, video);
+            appendAmenities(formData, amenities);
 
             const response = await updateProperty(router.query.id, formData);
 
@@ -1140,6 +1144,10 @@ export default function Update() {
                                 </button>
                             </div>
                         </section>
+
+                        <div className={sectionCardClass}>
+                            <AmenitiesField value={amenities} onChange={setAmenities} labelClass={labelClass} inputClass={inputClass} />
+                        </div>
 
                         <div className={`${sectionCardClass} [&>section]:mb-0`}>
                         <PropertyVideoField value={video} onChange={setVideo} labelClass={labelClass} inputClass={inputClass} fileInputClass={fileInputClass} />

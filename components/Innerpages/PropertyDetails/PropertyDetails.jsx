@@ -21,6 +21,7 @@ import { BsChatDotsFill } from "react-icons/bs";
 import { FiMapPin } from "react-icons/fi";
 import { formatPropertyPrice } from "@/utils/formatPrice";
 import PropertyDescription from './PropertyDescription';
+import PropertyAmenities from './PropertyAmenities';
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { addRecentlyViewed, getPropertyDetails } from "@/utils/fetchApi";
@@ -553,7 +554,8 @@ export default function PropertyDetails({ clientSeo = false, onEvents }) {
 
                                 {/* <AboutPropertyDetail /> */}
 
-                                {/* <AmenitiesGallery /> */}
+                                {/* Amenities (only when the property has some) */}
+                                <PropertyAmenities property={property} />
 
                                 <FloorLocation property={property}/>
 

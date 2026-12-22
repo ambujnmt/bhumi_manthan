@@ -118,8 +118,8 @@ export async function logoutApi(token) {
   }
 }
 
-// Delete own account (password confirms it). Throws with the API message.
-export async function deleteMyAccount(password) {
+// Delete own account, confirmed with the OTP sent to email ({ otp }). Throws with the API message.
+export async function deleteMyAccount({ otp }) {
   const response = await fetch(`${BASE_URL}profile/delete`, {
     method: "POST",
     headers: {
@@ -127,13 +127,40 @@ export async function deleteMyAccount(password) {
       "Content-Type": "application/json",
       Accept: "application/json",
     },
-    body: JSON.stringify({ password }),
+    body: JSON.stringify({ otp }),
   });
 
   const data = await response.json().catch(() => null);
 
+  if (response.status === 429) {
+    throw new Error("Too many tries. Please wait a minute and try again.");
+  }
+
   if (!response.ok || !data?.status) {
     throw new Error(data?.message || "Unable to delete your account. Please try again.");
+  }
+
+  return data;
+}
+
+// Delete My Account: send a 6 digit OTP to the logged in user's email
+export async function sendDeleteAccountOtp() {
+  const response = await fetch(`${BASE_URL}profile/delete/send-otp`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${Cookies.get("accessToken")}`,
+      Accept: "application/json",
+    },
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (response.status === 429) {
+    throw new Error("Too many requests. Please wait a minute and try again.");
+  }
+
+  if (!response.ok || !data?.status) {
+    throw new Error(data?.message || "Unable to send OTP. Please try again.");
   }
 
   return data;

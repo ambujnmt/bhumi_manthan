@@ -13,6 +13,7 @@ import LocationFields from "./LocationFields";
 import CategoryFields from "./CategoryFields";
 import PropertyVideoField, { appendVideo, emptyVideo } from "./PropertyVideoField";
 import PropertySeoFields from "./PropertySeoFields";
+import AmenitiesField, { appendAmenities } from "./AmenitiesField";
 import ReraField, { validateRera } from "./ReraField";
 import ImageSizeNote, { PROPERTY_IMAGE_SIZES } from "./ImageSizeNote";
 import FilePreview from "./FilePreview";
@@ -180,6 +181,7 @@ export default function Create() {
     const [images, setImages] = useState(initialImages);
     const [extraImages, setExtraImages] = useState(defaultImageSlots);
     const [video, setVideo] = useState(emptyVideo);
+    const [amenities, setAmenities] = useState([]); // ["Lift", "Gym", ...]
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState("");
     const [messageType, setMessageType] = useState("");
@@ -378,6 +380,7 @@ Object.entries(cleanHiddenFields(form, rules)).forEach(([key, value]) => {
         });
 
         appendVideo(formData, video);
+        appendAmenities(formData, amenities);
 
         // Call the create property API
         const response = await createProperty(formData);
@@ -391,6 +394,7 @@ Object.entries(cleanHiddenFields(form, rules)).forEach(([key, value]) => {
         setImages({ ...initialImages });
         setExtraImages(defaultImageSlots());
         setVideo(emptyVideo());
+        setAmenities([]);
 
         // Safely reset native form inputs and file inputs
         if (formRef.current) {
@@ -880,6 +884,10 @@ Object.entries(cleanHiddenFields(form, rules)).forEach(([key, value]) => {
                             </div>
                         </section>
 
+                        <div className="mb-8">
+                            <AmenitiesField value={amenities} onChange={setAmenities} labelClass={labelClass} inputClass={inputClass} />
+                        </div>
+
                         <PropertyVideoField value={video} onChange={setVideo} labelClass={labelClass} inputClass={inputClass} fileInputClass={fileInputClass} />
 
                         <PropertySeoFields
@@ -899,6 +907,7 @@ Object.entries(cleanHiddenFields(form, rules)).forEach(([key, value]) => {
                                     setForm({ ...initialForm });
                                     setImages({ ...initialImages });
                                     setExtraImages(defaultImageSlots());
+                                    setAmenities([]);
                                     setMessage("");
                                     setMessageType("");
 
