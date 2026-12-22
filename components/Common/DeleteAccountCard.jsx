@@ -1,47 +1,82 @@
-import { useState } from "react";
-import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { Button } from "@heroui/react";
-import { FiEye, FiEyeOff, FiTrash2 } from "react-icons/fi";
+import { FiMail, FiTrash2 } from "react-icons/fi";
 import Tmodal from "../Tmodal/Tmodal";
 import { useUser } from "../../context/UserContext";
 import { showToast } from "../../store/toast";
-import { deleteMyAccount } from "../../utils/fetchApi";
+import { deleteMyAccount, sendDeleteAccountOtp } from "../../utils/fetchApi";
 
 // Staff accounts are managed by the admin, super admin can't be deleted
 const ROLES = ["customer", "seller", "broker"];
 
+// Wait before "Resend OTP" (seconds)
+const RESEND_AFTER = 30;
+
 /**
- * "Delete Account" card for the profile pages: asks for the password, then logs out.
+ * "Delete Account" card for the profile pages.
+ * Step 1: send a 6 digit OTP to the user's email (works for Google accounts too, no password needed).
+ * Step 2: enter the OTP -> account deleted -> logged out.
  */
 export default function DeleteAccountCard({ profile, className = "" }) {
   const router = useRouter();
   const { logout } = useUser();
   const [open, setOpen] = useState(false);
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState("");
+  const [resendIn, setResendIn] = useState(0);
+
+  // Resend countdown
+  useEffect(() => {
+    if (resendIn <= 0) return undefined;
+
+    const timer = setTimeout(() => setResendIn((seconds) => seconds - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
 
   if (!ROLES.includes(profile?.role)) return null;
 
   const hasListings = profile.role !== "customer";
+  const busy = sending || deleting;
 
   const close = () => {
-    if (deleting) return;
+    if (busy) return;
 
     setOpen(false);
-    setPassword("");
-    setShowPassword(false);
+    setOtpSent(false);
+    setOtp("");
     setError("");
+  };
+
+  const sendOtp = async () => {
+    if (busy) return;
+
+    setSending(true);
+    setError("");
+
+    try {
+      const res = await sendDeleteAccountOtp();
+
+      setOtpSent(true);
+      setOtp("");
+      setResendIn(RESEND_AFTER);
+      showToast(res?.message || "OTP sent to your email.");
+    } catch (err) {
+      setError(err?.message || "Unable to send OTP. Please try again.");
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleDelete = async (event) => {
     event.preventDefault();
-    if (deleting) return;
+    if (busy) return;
 
-    if (!password) {
-      setError("Please enter your password.");
+    if (!/^\d{6}$/.test(otp)) {
+      setError("Enter the 6 digit OTP.");
       return;
     }
 
@@ -49,7 +84,7 @@ export default function DeleteAccountCard({ profile, className = "" }) {
     setError("");
 
     try {
-      const res = await deleteMyAccount(password);
+      const res = await deleteMyAccount({ otp });
 
       showToast(res?.message || "Your account has been deleted.");
       logout();
@@ -85,12 +120,18 @@ export default function DeleteAccountCard({ profile, className = "" }) {
         title="Delete your account?"
         footer={
           <>
-            <Button variant="light" onPress={close} isDisabled={deleting} className="font-medium text-[#62748E] hover:bg-gray-100">
+            <Button variant="light" onPress={close} isDisabled={busy} className="font-medium text-[#62748E] hover:bg-gray-100">
               Cancel
             </Button>
-            <Button type="submit" form="delete_account_form" isLoading={deleting} className="bg-red-600 font-semibold text-white hover:bg-red-700">
-              {deleting ? "Deleting..." : "Delete Account"}
-            </Button>
+            {otpSent ? (
+              <Button type="submit" form="delete_account_form" isLoading={deleting} isDisabled={sending} className="bg-red-600 font-semibold text-white hover:bg-red-700">
+                {deleting ? "Deleting..." : "Delete Account"}
+              </Button>
+            ) : (
+              <Button onPress={sendOtp} isLoading={sending} className="bg-red-600 font-semibold text-white hover:bg-red-700">
+                {sending ? "Sending..." : "Send OTP"}
+              </Button>
+            )}
           </>
         }
       >
@@ -100,45 +141,52 @@ export default function DeleteAccountCard({ profile, className = "" }) {
             {hasListings && " Your properties and other listings will be removed from the website."}
           </p>
 
-          <label htmlFor="delete_account_password" className="mb-1 block text-sm font-medium text-[#001737]">
-            Enter your password to confirm
-          </label>
-          <div className="relative">
-            <input
-              id="delete_account_password"
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={(event) => {
-                setPassword(event.target.value);
-                setError("");
-              }}
-              autoComplete="current-password"
-              disabled={deleting}
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? "delete_account_error" : undefined}
-              className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-3 pr-[44px] text-sm text-[#001737] outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((shown) => !shown)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute inset-y-0 right-0 flex w-[44px] items-center justify-center text-[#62748E]"
-            >
-              {showPassword ? <FiEyeOff size={16} /> : <FiEye size={16} />}
-            </button>
-          </div>
-          {error && <p id="delete_account_error" role="alert" className="mb-0 mt-1 text-xs text-red-600">{error}</p>}
+          {!otpSent ? (
+            <div className="flex items-start gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2.5 text-sm text-[#9a4a10]">
+              <FiMail size={16} className="mt-0.5 shrink-0" />
+              <span>
+                We&apos;ll send an OTP to <span className="font-semibold">{profile.email || "your email"}</span> to confirm.
+              </span>
+            </div>
+          ) : (
+            <div>
+              <label htmlFor="delete_account_otp" className="mb-1 block text-sm font-medium text-[#001737]">
+                Enter the OTP sent to <span className="font-semibold">{profile.email || "your email"}</span>
+              </label>
+              <input
+                id="delete_account_otp"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={otp}
+                onChange={(event) => {
+                  setOtp(event.target.value.replace(/\D/g, "").slice(0, 6));
+                  setError("");
+                }}
+                disabled={deleting}
+                autoFocus
+                placeholder="6 digit OTP"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "delete_account_error" : undefined}
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-center text-lg font-semibold tracking-[0.4em] text-[#001737] outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100"
+              />
 
-          <p className="mb-0 mt-[10px] text-xs text-[#62748E]">
-            Signed up with Google or don&apos;t remember your password?{" "}
-            <Link
-              href={`/forgotPassword${profile.email ? `?email=${encodeURIComponent(profile.email)}` : ""}`}
-              className="font-semibold text-[#E87722]"
-            >
-              Set a new password
-            </Link>{" "}
-            first.
-          </p>
+              <div className="mt-[8px] flex items-center justify-between text-xs text-[#62748E]">
+                <span>Valid for 10 minutes. Check spam too.</span>
+                <button
+                  type="button"
+                  onClick={sendOtp}
+                  disabled={busy || resendIn > 0}
+                  className="font-semibold text-[#E87722] disabled:cursor-not-allowed disabled:text-[#62748E]"
+                >
+                  {sending ? "Sending..." : resendIn > 0 ? `Resend in ${resendIn}s` : "Resend OTP"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {error && <p id="delete_account_error" role="alert" className="mb-0 mt-2 text-xs text-red-600">{error}</p>}
         </form>
       </Tmodal>
     </section>
