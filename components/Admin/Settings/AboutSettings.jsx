@@ -5,7 +5,7 @@ import { Spinner } from "@heroui/react";
 import { FiArrowDown, FiArrowUp, FiExternalLink, FiPlus, FiTrash2 } from "react-icons/fi";
 import { getAdminAbout, saveAbout } from "../../../utils/adminFetchApi";
 import { showToast } from "../../../store/toast";
-import { ABOUT_DEFAULT_IMAGE, ABOUT_ICONS, mergeAbout } from "../../../utils/aboutDefaults";
+import { ABOUT_ICONS, ABOUT_IMAGE_FIELDS, mergeAbout } from "../../../utils/aboutDefaults";
 import { ABOUT_PATH } from "../../../utils/footerDefaults";
 
 const inputClass =
@@ -14,6 +14,18 @@ const inputClass =
 const labelClass = "block text-sm font-medium text-[#283A86]";
 
 const MAX_IMAGE_MB = 4;
+
+// Photos of the page, in the order they show
+const PHOTOS = [
+    { name: "hero", label: "Top banner", size: "1920 × 820" },
+    { name: "story_1", label: "Our Story: big photo", size: "960 × 770" },
+    { name: "story_2", label: "Our Story: small photo", size: "640 × 510" },
+    { name: "card_1", label: "Card 1", size: "900 × 420" },
+    { name: "card_2", label: "Card 2", size: "900 × 420" },
+    { name: "card_3", label: "Card 3", size: "900 × 420" },
+    { name: "features", label: "Features", size: "1080 × 1080" },
+    { name: "contact", label: "Contact Section", size: "1600 × 600" },
+];
 
 const Section = ({ title, hint, children }) => (
     <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
@@ -106,8 +118,9 @@ const ItemList = ({ items, onChange, itemName, emptyItem, max, columns = "lg:gri
 
 export default function AboutSettings() {
     const [about, setAbout] = useState(() => mergeAbout(null));
-    const [imageFile, setImageFile] = useState(null);
-    const [imagePreview, setImagePreview] = useState(null); // null = default image
+    const [images, setImages] = useState({}); // name -> URL shown now
+    const [defaultImages, setDefaultImages] = useState({});
+    const [imageFiles, setImageFiles] = useState({}); // name -> new file, null = back to default
     const [isSaved, setIsSaved] = useState(false);
 
     const [loading, setLoading] = useState(true);
@@ -116,19 +129,20 @@ export default function AboutSettings() {
     const [confirmReset, setConfirmReset] = useState(false);
     const [error, setError] = useState("");
 
-    const applySaved = (saved) => {
-        const merged = mergeAbout(saved);
+    const applySaved = (data) => {
+        const saved = data?.about;
 
-        setAbout(merged);
-        setImagePreview(merged.image);
-        setImageFile(null);
+        setAbout(mergeAbout(saved));
+        setImages(data?.images || {});
+        setDefaultImages(data?.default_images || {});
+        setImageFiles({});
         setIsSaved(Boolean(saved));
         setConfirmReset(false);
     };
 
     useEffect(() => {
         getAdminAbout()
-            .then((res) => applySaved(res?.data?.about))
+            .then((res) => applySaved(res?.data))
             .catch((err) => {
                 // Saving now could replace the saved text with the default one
                 setLoadFailed(true);
@@ -139,7 +153,7 @@ export default function AboutSettings() {
 
     const setField = (field) => (value) => setAbout((previous) => ({ ...previous, [field]: value }));
 
-    const handleImageChange = (event) => {
+    const handleImageChange = (name) => (event) => {
         const file = event.target.files?.[0];
         event.target.value = "";
 
@@ -150,8 +164,13 @@ export default function AboutSettings() {
             return;
         }
 
-        setImageFile(file);
-        setImagePreview(URL.createObjectURL(file));
+        setImageFiles((previous) => ({ ...previous, [name]: file }));
+        setImages((previous) => ({ ...previous, [name]: URL.createObjectURL(file) }));
+    };
+
+    const restoreDefaultImage = (name) => {
+        setImageFiles((previous) => ({ ...previous, [name]: null }));
+        setImages((previous) => ({ ...previous, [name]: defaultImages[name] }));
     };
 
     const send = async (formData) => {
@@ -161,7 +180,7 @@ export default function AboutSettings() {
         try {
             const res = await saveAbout(formData);
 
-            applySaved(res?.data?.about);
+            applySaved(res?.data);
             showToast(res?.message || "About page updated successfully.");
         } catch (err) {
             const text = err?.message || "Something went wrong while saving.";
@@ -175,7 +194,7 @@ export default function AboutSettings() {
     const handleSubmit = (event) => {
         event.preventDefault();
 
-        const { image, ...data } = about;
+        const data = { ...about };
 
         // Empty lines of the points box are not saved
         data.cards = data.cards.map((card) => ({
@@ -186,11 +205,13 @@ export default function AboutSettings() {
         const formData = new FormData();
         formData.append("data", JSON.stringify(data));
 
-        if (imageFile) {
-            formData.append("image", imageFile);
-        } else if (!imagePreview) {
-            formData.append("remove_image", "1");
-        }
+        // Only changed photos are sent
+        Object.entries(imageFiles).forEach(([name, file]) => {
+            const field = ABOUT_IMAGE_FIELDS[name];
+
+            if (file) formData.append(field, file);
+            else formData.append(`remove_${field}`, "1");
+        });
 
         send(formData);
     };
@@ -241,27 +262,33 @@ export default function AboutSettings() {
                     />
                 </div>
 
-                <p className={`${labelClass} mb-0 mt-4`}>Image</p>
-                <img src={imagePreview || ABOUT_DEFAULT_IMAGE} alt="About page" className="mt-1.5 h-auto max-h-64 max-w-full rounded-xl border border-gray-200 object-contain" />
-                <div className="mt-2 flex items-center gap-3">
-                    <label className="cursor-pointer rounded-lg border border-[#E87722] px-3 py-1.5 text-xs font-semibold text-[#E87722] hover:bg-orange-50">
-                        Change Image
-                        <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleImageChange} />
-                    </label>
-                    {imagePreview && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setImageFile(null);
-                                setImagePreview(null);
-                            }}
-                            className="text-xs font-semibold text-red-600 hover:underline"
-                        >
-                            Use default image
-                        </button>
-                    )}
+            </Section>
+
+            <Section title="Photos" hint={`PNG/JPG/WEBP, max ${MAX_IMAGE_MB} MB each.`}>
+                <div className="grid grid-cols-1 gap-[16px] sm:grid-cols-2 xl:grid-cols-4">
+                    {PHOTOS.map(({ name, label, size }) => (
+                        <div key={name} className="overflow-hidden rounded-xl border border-gray-200">
+                            <div className="h-[130px] bg-gray-100">
+                                {images[name] && <img src={images[name]} alt={label} className="h-full w-full object-cover" />}
+                            </div>
+                            <div className="p-[12px]">
+                                <p className="mb-0 text-sm font-semibold text-[#001737]">{label}</p>
+                                <p className="mb-0 text-xs text-[#62748E]">About {size}</p>
+                                <div className="mt-2 flex flex-wrap items-center gap-[12px]">
+                                    <label className="relative cursor-pointer rounded-lg border border-[#E87722] px-[12px] py-1.5 text-xs font-semibold text-[#E87722] focus-within:ring-2 focus-within:ring-orange-200 hover:bg-orange-50">
+                                        Change
+                                        <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label={`Change photo: ${label}`} onChange={handleImageChange(name)} />
+                                    </label>
+                                    {images[name] !== defaultImages[name] && (
+                                        <button type="button" onClick={() => restoreDefaultImage(name)} className="text-xs font-semibold text-red-600 hover:underline">
+                                            Use default
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    ))}
                 </div>
-                <p className="mb-0 mt-1 text-xs text-[#62748E]">PNG/JPG/WEBP, max {MAX_IMAGE_MB} MB. Wide image, about 1920 × 820.</p>
             </Section>
 
             <Section title="Our Story" hint="Leave both empty to hide this section.">
@@ -378,7 +405,7 @@ export default function AboutSettings() {
                 )}
                 {confirmReset && (
                     <div className="flex flex-wrap items-center gap-3 text-sm text-[#1A1F36]">
-                        Your saved text and image will be deleted.
+                        Your saved text and photos will be deleted.
                         <button type="button" disabled={saving} onClick={handleReset} className="rounded-lg bg-red-600 px-4 py-2.5 font-semibold text-white hover:bg-red-700 disabled:opacity-50">
                             Yes, reset
                         </button>

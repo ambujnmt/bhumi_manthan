@@ -32,13 +32,22 @@ export const ABOUT_ICONS = {
   growth: { label: "Growth", Icon: FiTrendingUp },
 };
 
-export const ABOUT_DEFAULT_IMAGE = "/assets/img/banner-img.jpg";
+// Photos come from the API (data.images). name -> form field of the admin save API
+export const ABOUT_IMAGE_FIELDS = {
+  hero: "image",
+  story_1: "image_story_1",
+  story_2: "image_story_2",
+  card_1: "image_card_1",
+  card_2: "image_card_2",
+  card_3: "image_card_3",
+  features: "image_features",
+  contact: "image_contact",
+};
 
 const aboutDefaults = {
   heading: "One place for everyone in",
   heading_highlight: "property",
   intro: "", // empty = About Text of the footer
-  image: null, // null = ABOUT_DEFAULT_IMAGE
 
   story_title: "Why “Bhumi Manthan”?",
   story_text:
