@@ -6,7 +6,7 @@ import { actionButtonClass, dangerActionButtonClass } from "../actionButtonClass
 import { useAdminPermission } from "../../../utils/adminPermissions";
 import PageTitle from "../../Breadcrumb/PageTitle";
 import { Link, Spinner } from "@heroui/react";
-import { getUsers, deleteUser, permanentDeleteUser, getAdminRoles, saveAdminStaff, updateUser, getBuyerCities, downloadBuyersCsv } from "../../../utils/adminFetchApi";
+import { getUsers, deleteUser, permanentDeleteUser, getAdminRoles, getAutoAdminRole, saveAutoAdminRole, saveAdminStaff, updateUser, getBuyerCities, downloadBuyersCsv } from "../../../utils/adminFetchApi";
 import { getStates } from "../../../utils/fetchApi";
 import { showToast } from "../../../store/toast";
 import { AiOutlineEye } from "react-icons/ai";
@@ -88,6 +88,11 @@ export default function Listing() {
     const [modalError, setModalError] = useState("");
     const [modalSaving, setModalSaving] = useState(false);
 
+    // Auto Admin Role: new seller / broker gets the admin role picked for their role
+    const [autoRole, setAutoRole] = useState(null); // saved setting from API
+    const [autoRoleOpen, setAutoRoleOpen] = useState(false);
+    const [autoRoleForm, setAutoRoleForm] = useState({ enabled: false, seller_role_id: "", broker_role_id: "", apply_existing: true });
+
     useEffect(() => {
         if (!isSuperAdmin) return;
 
@@ -96,6 +101,10 @@ export default function Listing() {
                 setAdminRoles(res?.data?.roles || []);
             })
             .catch(() => setAdminRoles([]));
+
+        getAutoAdminRole()
+            .then((res) => setAutoRole(res?.data || null))
+            .catch(() => setAutoRole(null));
     }, [isSuperAdmin]);
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -426,6 +435,60 @@ const handleDeleteConfirm = async () => {
         }
     };
 
+    /* =======================================================
+       AUTO ADMIN ROLE (super admin)
+    ======================================================= */
+
+    const openAutoRoleModal = () => {
+        const roleId = (role) => (autoRole?.roles?.[role] ? String(autoRole.roles[role]) : "");
+        // First time: preselect admin roles named "Seller" / "Broker" if they exist
+        const byName = (name) => {
+            const found = adminRoles.find((r) => r.name?.trim().toLowerCase() === name);
+            return found ? String(found.id) : "";
+        };
+
+        setAutoRoleForm({
+            enabled: autoRole?.enabled ?? false,
+            seller_role_id: roleId("seller") || (autoRole?.enabled ? "" : byName("seller")),
+            broker_role_id: roleId("broker") || (autoRole?.enabled ? "" : byName("broker")),
+            apply_existing: true,
+        });
+        setModalError("");
+        setAutoRoleOpen(true);
+    };
+
+    const handleAutoRoleSave = async () => {
+        if (autoRoleForm.enabled && !autoRoleForm.seller_role_id && !autoRoleForm.broker_role_id) {
+            setModalError("Select an admin role for seller or broker.");
+            return;
+        }
+
+        setModalSaving(true);
+        setModalError("");
+
+        try {
+            const res = await saveAutoAdminRole({
+                enabled: autoRoleForm.enabled,
+                seller_role_id: Number(autoRoleForm.seller_role_id) || null,
+                broker_role_id: Number(autoRoleForm.broker_role_id) || null,
+                apply_existing: autoRoleForm.enabled && autoRoleForm.apply_existing,
+            });
+
+            setAutoRole(res?.data || null);
+            showToast(res.message || "Saved.");
+            setAutoRoleOpen(false);
+
+            // Existing users got a role: reload the list so the Admin Role badge shows
+            if (res?.data?.assigned) fetchUsers();
+        } catch (error) {
+            setModalError(error?.message || "Something went wrong.");
+        } finally {
+            setModalSaving(false);
+        }
+    };
+
+    const waitingCount = (role) => autoRole?.without_admin_role?.[role] || 0;
+
     const colCount = tab === "team" ? 4 : 5;
 
 
@@ -558,6 +621,24 @@ const handleDeleteConfirm = async () => {
                     >
                         <FiPlus size={16} />
                         Add Staff User
+                    </button>
+                )}
+
+                {isSuperAdmin && !showDeleted && tab === "team" && (
+                    <button
+                        type="button"
+                        onClick={openAutoRoleModal}
+                        title="Give new sellers / brokers an admin role automatically"
+                        className="flex h-10 items-center gap-2 rounded-lg border border-[#001737] px-4 text-sm font-semibold text-[#001737] shadow-sm transition hover:bg-slate-50"
+                    >
+                        <FaUserShield size={15} />
+                        Auto Admin Role
+                        <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${autoRole?.enabled ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"
+                                }`}
+                        >
+                            {autoRole?.enabled ? "ON" : "OFF"}
+                        </span>
                     </button>
                 )}
 
@@ -1268,6 +1349,102 @@ const handleDeleteConfirm = async () => {
 
                     <p className="mb-0 text-xs text-[#62748E]">
                         Excel (.xlsx) opens with formatting in Excel / Google Sheets; CSV works everywhere. The download icon in a buyer&apos;s row gives a quick CSV.
+                    </p>
+                </div>
+            </Tmodal>
+
+            {/* Auto Admin Role Modal */}
+            <Tmodal
+                isOpen={autoRoleOpen}
+                onClose={() => !modalSaving && setAutoRoleOpen(false)}
+                size="lg"
+                title="Auto Admin Role (Dashboard Access)"
+                footer={modalFooter(() => setAutoRoleOpen(false), handleAutoRoleSave)}
+            >
+                <div className="space-y-4">
+                    {modalError && (
+                        <p className="mb-0 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                            {modalError}
+                        </p>
+                    )}
+
+                    {/* ON / OFF switch */}
+                    <label className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-gray-200 p-4">
+                        <span>
+                            <span className="block text-sm font-semibold text-[#001737]">
+                                Assign admin role automatically by role
+                            </span>
+                            <span className="mt-1 block text-xs leading-5 text-[#62748E]">
+                                When ON, every new seller / broker (register, Google login, or role changed by admin)
+                                gets the admin role picked below, so their dashboard opens right away.
+                            </span>
+                        </span>
+                        <span className="relative mt-0.5 inline-flex shrink-0 items-center">
+                            <input
+                                type="checkbox"
+                                className="peer sr-only"
+                                checked={autoRoleForm.enabled}
+                                onChange={(e) => setAutoRoleForm((prev) => ({ ...prev, enabled: e.target.checked }))}
+                            />
+                            <span className="h-6 w-11 rounded-full bg-gray-300 transition peer-checked:bg-[#E87722]" />
+                            <span className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition peer-checked:translate-x-5" />
+                        </span>
+                    </label>
+
+                    {/* Role -> admin role */}
+                    <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${autoRoleForm.enabled ? "" : "pointer-events-none opacity-50"}`}>
+                        {[
+                            { key: "seller_role_id", role: "seller", label: "Seller gets" },
+                            { key: "broker_role_id", role: "broker", label: "Broker gets" },
+                        ].map((item) => (
+                            <div key={item.key}>
+                                <label htmlFor={`auto_${item.key}`} className={labelClass}>
+                                    {item.label}
+                                </label>
+                                <select
+                                    id={`auto_${item.key}`}
+                                    value={autoRoleForm[item.key]}
+                                    onChange={(e) => setAutoRoleForm((prev) => ({ ...prev, [item.key]: e.target.value }))}
+                                    className={inputClass}
+                                >
+                                    <option value="">Not assigned (dashboard locked)</option>
+                                    {adminRoles.map((role) => (
+                                        <option key={role.id} value={role.id} disabled={!role.is_active}>
+                                            {role.name}{role.is_active ? "" : " (inactive)"}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* Existing users without an admin role */}
+                    {autoRoleForm.enabled && (waitingCount("seller") > 0 || waitingCount("broker") > 0) && (
+                        <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-orange-200 bg-orange-50 p-3">
+                            <input
+                                type="checkbox"
+                                checked={autoRoleForm.apply_existing}
+                                onChange={(e) => setAutoRoleForm((prev) => ({ ...prev, apply_existing: e.target.checked }))}
+                                className="mt-0.5 h-4 w-4 accent-[#E87722]"
+                            />
+                            <span className="text-sm text-[#9a4a10]">
+                                Also assign to existing users without an admin role
+                                ({waitingCount("seller")} seller{waitingCount("seller") === 1 ? "" : "s"},{" "}
+                                {waitingCount("broker")} broker{waitingCount("broker") === 1 ? "" : "s"})
+                            </span>
+                        </label>
+                    )}
+
+                    <p className="mb-0 text-xs text-[#62748E]">
+                        Users who already have an admin role are not changed. Staff always gets a role from Add Staff User.
+                        {adminRoles.length === 0 && (
+                            <>
+                                {" "}No admin role yet.{" "}
+                                <Link href="/admin/role/roleList" className="text-xs text-[#E87722]">
+                                    Create one in Roles & Permissions
+                                </Link>
+                            </>
+                        )}
                     </p>
                 </div>
             </Tmodal>

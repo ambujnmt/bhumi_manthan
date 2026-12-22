@@ -469,7 +469,7 @@ export default function StickyLoginForm({ autoOpen = false }) {
                           setError("");
                           setOpen(false);
                         }}
-                        className="text-xs font-semibold text-[var(--primary-color)] transition hover:underline"
+                        className="text-xs font-semibold text-[var(--primary-color)] no-underline transition hover:no-underline hover:opacity-80"
                       >
                         Forgot Password?
                       </NextLink>
@@ -554,7 +554,7 @@ export default function StickyLoginForm({ autoOpen = false }) {
                     <NextLink
                       href="/signUp"
                       onClick={openRegister}
-                      className="inline-flex items-center gap-1 font-bold text-[var(--primary-color)] hover:underline"
+                      className="inline-flex items-center gap-1 font-bold text-[var(--primary-color)] no-underline hover:no-underline hover:opacity-80"
                     >
                       Create an account
                       <FiUserPlus />
