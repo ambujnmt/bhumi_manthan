@@ -776,14 +776,14 @@ export default function Signup({ modal = false, onLogin = null, onDone = null })
                 <button
                   type="button"
                   onClick={onLogin}
-                  className="text-[#E87722] font-semibold hover:underline"
+                  className="text-[#E87722] font-semibold no-underline hover:no-underline hover:opacity-80"
                 >
                   Login
                 </button>
               ) : (
                 <Link
                   href="/?login=1"
-                  className="text-[#E87722] font-semibold hover:underline"
+                  className="text-[#E87722] font-semibold no-underline hover:no-underline hover:opacity-80"
                 >
                   Login
                 </Link>

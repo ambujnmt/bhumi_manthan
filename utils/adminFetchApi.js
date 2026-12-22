@@ -1046,6 +1046,12 @@ export const getAdminRoles = () => adminJsonRequest("roles/all");
 export const saveAdminRole = (payload, roleId = null) =>
   adminJsonRequest(roleId ? `roles/update/${roleId}` : "roles/add", "POST", payload);
 
+// bhumi-admin-auto-role: admin role given automatically to new sellers / brokers by their role
+export const getAutoAdminRole = () => adminJsonRequest("roles/auto-assign");
+
+// payload: { enabled, seller_role_id, broker_role_id, apply_existing }
+export const saveAutoAdminRole = (payload) => adminJsonRequest("roles/auto-assign", "POST", payload);
+
 // bhumi-admin-role-delete
 export const deleteAdminRole = (roleId) => adminJsonRequest(`roles/delete/${roleId}`, "DELETE");
 

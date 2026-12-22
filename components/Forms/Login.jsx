@@ -319,7 +319,7 @@ router.push(postLoginRedirect() || "/");
 
                 <Link
                   href="/forgotPassword"
-                  className="text-xs sm:text-sm font-semibold hover:underline"
+                  className="text-xs sm:text-sm font-semibold no-underline hover:no-underline hover:opacity-80"
                   style={{ color: "#E87722" }}
                 >
                   Forgot Password?
@@ -472,7 +472,7 @@ router.push(postLoginRedirect() || "/");
 
               <Link
                 href="/signUp"
-                className="font-semibold hover:underline"
+                className="font-semibold no-underline hover:no-underline hover:opacity-80"
                 style={{ color: "#E87722" }}
               >
                 Create an account
