@@ -16,6 +16,9 @@ import {
 import { FaTimesCircle } from "react-icons/fa";
 import { registerUser } from "@/utils/fetchApi";
 
+// Phone without spaces / dashes / brackets (API does the same)
+const cleanPhone = (value) => value.replace(/[\s\-()]/g, "");
+
 // modal: inside the header "Register" popup (components/Common/RegisterModal) - no full-page background.
 // onLogin: "Login" link action in the popup (else it opens /login). onDone: called when going to OTP page.
 export default function Signup({ modal = false, onLogin = null, onDone = null }) {
@@ -33,7 +36,6 @@ export default function Signup({ modal = false, onLogin = null, onDone = null })
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [showTermsModal, setShowTermsModal] = useState(false);
-  const [termsUnlocked, setTermsUnlocked] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [apiMessage, setApiMessage] = useState("");
@@ -99,34 +101,46 @@ export default function Signup({ modal = false, onLogin = null, onDone = null })
   const validate = () => {
     const temp = {};
 
-    if (!form.name.trim()) {
-      temp.name = "Name is required";
+    // Same rules + messages as the register API
+    const name = form.name.trim();
+    const email = form.email.trim();
+    const phone = cleanPhone(form.phone);
+
+    if (!name) {
+      temp.name = "Name is required.";
+    } else if (name.length < 2) {
+      temp.name = "Name too short.";
+    } else if (!/^[\p{L}\s.'-]+$/u.test(name)) {
+      temp.name =
+        "Invalid name.";
     }
 
-    if (!form.email.trim()) {
-      temp.email = "Email is required";
-    } else if (!/^\S+@\S+\.\S+$/.test(form.email)) {
-      temp.email = "Enter a valid email";
+    if (!email) {
+      temp.email = "Email is required.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      temp.email = "Invalid email.";
     }
 
-    if (!form.phone.trim()) {
-      temp.phone = "Phone number is required";
+    if (!phone) {
+      temp.phone = "Phone number is required.";
+    } else if (!/^\+?[0-9]{10,15}$/.test(phone)) {
+      temp.phone = "Invalid phone number.";
     }
 
     if (!form.role) {
-      temp.role = "Please select your account type";
+      temp.role = "Select account type.";
     }
 
     if (!form.password) {
-      temp.password = "Password is required";
+      temp.password = "Password is required.";
     } else if (form.password.length < 6) {
-      temp.password =
-        "Password must be at least 6 characters";
+      temp.password = "Min 6 characters.";
+    } else if (form.password.length > 64) {
+      temp.password = "Max 64 characters.";
     }
 
     if (!form.terms) {
-      temp.terms =
-        "You must agree to the Terms & Conditions";
+      temp.terms = "Accept Terms & Conditions.";
     }
 
     setErrors(temp);
@@ -146,6 +160,8 @@ export default function Signup({ modal = false, onLogin = null, onDone = null })
     setMessageType("");
 
     if (!validate()) {
+      setApiMessage("Please fix the errors.");
+      setMessageType("error");
       return;
     }
 
@@ -154,8 +170,8 @@ export default function Signup({ modal = false, onLogin = null, onDone = null })
     try {
       const payload = {
         name: form.name.trim(),
-        email: form.email.trim(),
-        phone: form.phone.trim(),
+        email: form.email.trim().toLowerCase(),
+        phone: cleanPhone(form.phone),
         password: form.password,
         role: form.role,
         terms: form.terms,
@@ -167,38 +183,14 @@ export default function Signup({ modal = false, onLogin = null, onDone = null })
       // API ERROR
       // ==========================================
       if (!response?.status) {
+        // API validation errors -> message under each field
         const apiErrors = response?.errors || {};
         const formattedErrors = {};
 
-        if (apiErrors.email?.length) {
-          formattedErrors.email =
-            apiErrors.email[0];
-        }
-
-        if (apiErrors.phone?.length) {
-          formattedErrors.phone =
-            apiErrors.phone[0];
-        }
-
-        if (apiErrors.name?.length) {
-          formattedErrors.name =
-            apiErrors.name[0];
-        }
-
-        if (apiErrors.password?.length) {
-          formattedErrors.password =
-            apiErrors.password[0];
-        }
-
-        if (apiErrors.role?.length) {
-          formattedErrors.role =
-            apiErrors.role[0];
-        }
-
-        if (apiErrors.terms?.length) {
-          formattedErrors.terms =
-            apiErrors.terms[0];
-        }
+        Object.entries(apiErrors).forEach(([field, messages]) => {
+          const msg = Array.isArray(messages) ? messages[0] : messages;
+          if (msg) formattedErrors[field] = msg;
+        });
 
         setErrors((prev) => ({
           ...prev,
@@ -261,7 +253,6 @@ export default function Signup({ modal = false, onLogin = null, onDone = null })
   // ==========================================
   const closeTerms = () => {
     setShowTermsModal(false);
-    setTermsUnlocked(true);
   };
 
   // ==========================================
@@ -717,12 +708,9 @@ export default function Signup({ modal = false, onLogin = null, onDone = null })
                   name="terms"
                   checked={form.terms}
                   onChange={handleChange}
-                  disabled={
-                    !termsUnlocked ||
-                    loading
-                  }
+                  disabled={loading}
                   className={`mt-1 h-4 w-4 accent-[#E87722] ${
-                    !termsUnlocked || loading
+                    loading
                       ? "cursor-not-allowed opacity-50"
                       : "cursor-pointer"
                   }`}
