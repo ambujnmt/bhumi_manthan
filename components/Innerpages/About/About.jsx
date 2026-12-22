@@ -1,10 +1,9 @@
-import Image from "next/image";
 import NextLink from "next/link";
 import React, { useEffect, useState } from "react";
 import { FiCheck, FiClock, FiMail, FiMapPin, FiPhone } from "react-icons/fi";
 import { getAbout, getFooter } from "../../../utils/fetchApi";
 import { mergeFooter } from "../../../utils/footerDefaults";
-import { ABOUT_DEFAULT_IMAGE, ABOUT_ICONS, mergeAbout } from "../../../utils/aboutDefaults";
+import { ABOUT_ICONS, mergeAbout } from "../../../utils/aboutDefaults";
 
 // "**word**" -> bold
 const withBold = (text) =>
@@ -15,7 +14,12 @@ const withBold = (text) =>
 const IMAGE_ALT = "Buyers, sellers, brokers and builders brought together by Bhumi Manthan";
 
 // Photos of the cards, in order (card 4 starts again from the first)
-const CARD_IMAGES = ["/assets/img/dropdown-img1.png", "/assets/img/prop-2.png", "/assets/img/pro-4.png"];
+const CARD_IMAGES = ["card_1", "card_2", "card_3"];
+
+// Photo from the API (plain img: next/image allows only listed hosts). No URL = nothing.
+const Photo = ({ src, alt = "", ...props }) =>
+    // eslint-disable-next-line @next/next/no-img-element
+    src ? <img src={src} alt={alt} loading="lazy" decoding="async" {...props} /> : null;
 
 const primaryButton =
     "inline-flex items-center justify-center rounded-xl bg-[var(--primary-color)] px-7 py-[14px] text-[15px] font-semibold text-white no-underline transition-colors hover:bg-[#d96818] hover:text-white";
@@ -28,20 +32,26 @@ const headingClass =
 
 /**
  * initialAbout: saved text from getStaticProps (null = not saved, undefined = load in browser)
+ * initialImages: photo URLs from the API { hero, story_1, story_2, card_1..3, features, contact }
  */
-export default function About({ initialAbout }) {
+export default function About({ initialAbout, initialImages }) {
     const [about, setAbout] = useState(() => mergeAbout(initialAbout));
+    const [images, setImages] = useState(() => initialImages || {});
 
     useEffect(() => {
         if (initialAbout !== undefined) {
             setAbout(mergeAbout(initialAbout));
+            setImages(initialImages || {});
             return;
         }
 
         getAbout()
-            .then((res) => setAbout(mergeAbout(res?.data?.about)))
+            .then((res) => {
+                setAbout(mergeAbout(res?.data?.about));
+                setImages(res?.data?.images || {});
+            })
             .catch((error) => console.error("Failed to fetch about page:", error));
-    }, [initialAbout]);
+    }, [initialAbout, initialImages]);
 
     // Contact details (+ intro when About Us has none): Admin -> Site Settings -> Footer
     const [footer, setFooter] = useState(() => mergeFooter(null));
@@ -66,9 +76,9 @@ export default function About({ initialAbout }) {
         <div className="overflow-hidden bg-white">
             {/* Hero: centred text on navy, banner overlaps the white section below */}
             <section className="relative bg-[var(--secondary-color)]">
-                <div className="absolute inset-x-0 bottom-0 h-[50px] bg-white sm:h-[90px] lg:h-[130px]" />
+                {images.hero && <div className="absolute inset-x-0 bottom-0 h-[50px] bg-white sm:h-[90px] lg:h-[130px]" />}
 
-                <div className="container relative pt-8 text-center sm:pt-10">
+                <div className={`container relative pt-8 text-center sm:pt-10 ${images.hero ? "" : "pb-10"}`}>
                     <h1 className="mx-auto mb-0 max-w-[1120px] text-balance text-[34px] font-extrabold leading-[1.12] tracking-tight text-white sm:text-[46px] xl:text-[56px]">
                         {about.heading}{" "}
                         <span className="text-[#F68B3C]">{about.heading_highlight}</span>
@@ -85,23 +95,11 @@ export default function About({ initialAbout }) {
                         </NextLink>
                     </div>
 
-                    <div className="mt-7 overflow-hidden rounded-2xl ring-4 ring-white sm:mt-8 sm:rounded-[24px] sm:ring-[6px]">
-                        {about.image ? (
-                            // Admin uploads come from the API host: plain img (next/image allows only listed hosts)
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={about.image} alt={IMAGE_ALT} fetchPriority="high" className="block h-auto w-full" />
-                        ) : (
-                            <Image
-                                src={ABOUT_DEFAULT_IMAGE}
-                                alt={IMAGE_ALT}
-                                width={1922}
-                                height={818}
-                                priority
-                                sizes="(max-width: 1320px) 100vw, 1320px"
-                                className="block h-auto w-full"
-                            />
-                        )}
-                    </div>
+                    {images.hero && (
+                        <div className="mt-7 overflow-hidden rounded-2xl ring-4 ring-white sm:mt-8 sm:rounded-[24px] sm:ring-[6px]">
+                            <Photo src={images.hero} alt={IMAGE_ALT} loading="eager" fetchpriority="high" className="block h-auto w-full" />
+                        </div>
+                    )}
                 </div>
             </section>
 
@@ -109,11 +107,11 @@ export default function About({ initialAbout }) {
             {(about.story_title || storyParagraphs.length > 0) && (
                 <section className="container grid items-center gap-8 py-10 sm:py-14 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
                     <div className="relative mx-auto w-full max-w-[440px] pb-8 pr-8 sm:pb-10 sm:pr-12">
-                        <div className="relative aspect-[5/4] overflow-hidden rounded-[24px]">
-                            <Image src="/assets/img/property-img.png" alt="" fill sizes="(max-width: 1024px) 90vw, 460px" className="object-cover" />
+                        <div className="relative aspect-[5/4] overflow-hidden rounded-[24px] bg-[#EEF2FB]">
+                            <Photo src={images.story_1} className="absolute inset-0 h-full w-full object-cover" />
                         </div>
-                        <div className="absolute bottom-0 right-0 aspect-[5/4] w-[50%] overflow-hidden rounded-[24px] ring-8 ring-white">
-                            <Image src="/assets/img/prop-9.png" alt="" fill sizes="280px" className="object-cover" />
+                        <div className="absolute bottom-0 right-0 aspect-[5/4] w-[50%] overflow-hidden rounded-[24px] bg-[#EEF2FB] ring-8 ring-white">
+                            <Photo src={images.story_2} className="absolute inset-0 h-full w-full object-cover" />
                         </div>
                     </div>
 
@@ -145,13 +143,10 @@ export default function About({ initialAbout }) {
                         <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                             {about.cards.map(({ title, text, points, link_label, link_href }, index) => (
                                 <article key={index} className="group flex flex-col overflow-hidden rounded-[24px] md:max-lg:[&:last-child:nth-child(odd)]:col-span-2 bg-white shadow-[0_10px_34px_-18px_rgba(0,23,55,0.35)]">
-                                    <div className="relative h-[190px] overflow-hidden">
-                                        <Image
-                                            src={CARD_IMAGES[index % CARD_IMAGES.length]}
-                                            alt=""
-                                            fill
-                                            sizes="(max-width: 768px) 100vw, 420px"
-                                            className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
+                                    <div className="relative h-[190px] overflow-hidden bg-[#EEF2FB]">
+                                        <Photo
+                                            src={images[CARD_IMAGES[index % CARD_IMAGES.length]]}
+                                            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
                                         />
                                     </div>
                                     <div className="flex flex-1 flex-col p-6">
@@ -189,7 +184,7 @@ export default function About({ initialAbout }) {
             {about.features.length > 0 && (
                 <section className="container grid gap-8 py-10 sm:py-14 lg:grid-cols-[0.75fr_1.25fr] lg:gap-12">
                     <div className="relative flex min-h-[200px] items-end overflow-hidden rounded-[24px] sm:min-h-[240px]">
-                        <Image src="/assets/img/city-1.png" alt="" fill sizes="(max-width: 1024px) 100vw, 540px" className="object-cover" />
+                        <Photo src={images.features} className="absolute inset-0 h-full w-full object-cover" />
                         <div className="absolute inset-0 bg-gradient-to-t from-[#001737] via-[#001737]/45 to-transparent" />
                         <h2 className="relative mb-0 text-balance p-6 text-[30px] font-extrabold leading-tight tracking-tight text-white sm:p-8 sm:text-[40px]">
                             {about.features_title}
@@ -251,7 +246,7 @@ export default function About({ initialAbout }) {
             {/* Contact */}
             <section className="container py-10 sm:py-14">
                 <div className="relative overflow-hidden rounded-[28px] bg-[var(--secondary-color)]">
-                    <Image src="/assets/img/city-7.png" alt="" fill sizes="(max-width: 1320px) 100vw, 1320px" className="object-cover" />
+                    <Photo src={images.contact} className="absolute inset-0 h-full w-full object-cover" />
                     <div className="absolute inset-0 bg-[#001737]/80 lg:bg-transparent lg:bg-gradient-to-r lg:from-[#001737] lg:via-[#001737]/85 lg:to-[#001737]/45" />
 
                     <div className="relative grid items-center gap-7 p-6 sm:p-9 lg:grid-cols-2 lg:gap-12 lg:p-10">
