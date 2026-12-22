@@ -40,6 +40,11 @@ export default function ForgotPassword() {
       return;
     }
 
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
+      setErrorMessage("Please enter a valid email address.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -47,7 +52,7 @@ export default function ForgotPassword() {
 
       if (response.success) {
         setSuccessMessage(
-          response.data?.message || "If an account exists with this email, a reset link has been sent. Please check your inbox."
+          response.data?.message || "A password reset link has been sent. Please check your inbox."
         );
       } else {
         setErrorMessage(
@@ -207,8 +212,7 @@ export default function ForgotPassword() {
               </Button>
 
               <p className="text-center text-xs leading-5 text-slate-500">
-                If an account exists with this email, you&apos;ll receive
-                instructions to reset your password.
+                The reset link is valid for 60 minutes.
               </p>
             </form>
 
