@@ -21,7 +21,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { loginUser } from "@/utils/fetchApi";
 import { useUser } from "../../context/UserContext";
 import { adminHomePath, hasAdminAccess } from "../../utils/adminPermissions";
-import { isSameSitePath, onOpenLoginPopup } from "../../utils/loginPopup";
+import { isSameSitePath, loginTitle, loginTypeFor, onOpenLoginPopup } from "../../utils/loginPopup";
 import { clearPostLoginRedirect, postLoginRedirect } from "../../utils/postLoginRedirect";
 
 // "Create an account" -> sign-up popup (same as header Register)
@@ -72,13 +72,16 @@ const safeNext = (value) =>
  * Login popup - the only login screen (the /login page just opens this).
  * Mounted once for every page in pages/_app.js.
  * autoOpen: home page opens it by itself for guests (once a day).
- * Anywhere: openLoginPopup() (utils/loginPopup.js) or a URL with ?login=1[&next=/path].
+ * Anywhere: openLoginPopup(type) (utils/loginPopup.js) or a URL with ?login=1[&next=/path]
+ * (?login=seller opens Seller login).
  */
 export default function StickyLoginForm({ autoOpen = false }) {
   const router = useRouter();
   const { login, user, accessToken } = useUser();
 
   const [open, setOpen] = useState(false);
+  // buyer | seller | broker (header click): sent to the API, the account must have this role. "" = any account
+  const [loginType, setLoginType] = useState("");
   // Where to go after login (from ?next=), else the role dashboard
   const [nextPath, setNextPath] = useState("");
   const [registerOpen, setRegisterOpen] = useState(false);
@@ -117,8 +120,9 @@ export default function StickyLoginForm({ autoOpen = false }) {
   useEffect(() => {
     if (user || accessToken) return;
 
-    return onOpenLoginPopup(() => {
+    return onOpenLoginPopup((type) => {
       setError("");
+      setLoginType(loginTypeFor(type));
       setOpen(true);
     });
   }, [user, accessToken]);
@@ -138,6 +142,7 @@ export default function StickyLoginForm({ autoOpen = false }) {
     if (!quiet) {
       setError("");
       setNextPath(safeNext(nextParam));
+      setLoginType(loginTypeFor(loginParam));
       setOpen(true);
     }
 
@@ -181,6 +186,11 @@ export default function StickyLoginForm({ autoOpen = false }) {
     markDismissed();
     setOpen(false);
   };
+
+  // Closed (login, Forgot Password, X): the next popup must not keep the old Buyer / Seller / Broker type
+  useEffect(() => {
+    if (!open && !registerOpen) setLoginType("");
+  }, [open, registerOpen]);
 
   // Popup open: lock the page behind it (no second scrollbar on the right)
   useEffect(() => {
@@ -247,6 +257,7 @@ export default function StickyLoginForm({ autoOpen = false }) {
       const response = await loginUser({
         login: form.login.trim(),
         password: form.password,
+        ...(loginType && { type: loginType }),
       });
 
       if (!response?.status) {
@@ -403,7 +414,7 @@ export default function StickyLoginForm({ autoOpen = false }) {
                     id="login-title"
                     className="mb-0 text-2xl font-bold tracking-tight text-slate-900 [@media(max-height:620px)]:text-xl"
                   >
-                    Sign in to your account
+                    {loginTitle(loginType)}
                   </h2>
 
                   <p className="mb-0 mt-1.5 text-sm leading-6 text-slate-500">
@@ -572,7 +583,11 @@ export default function StickyLoginForm({ autoOpen = false }) {
         <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 sm:bottom-6 sm:right-6 sm:gap-3">
           <button
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={() => {
+              setError("");
+              setLoginType("");
+              setOpen(true);
+            }}
             aria-label="Open login popup"
             className="flex items-center gap-1.5 rounded-full bg-[var(--primary-color)] px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl transition hover:-translate-y-1 hover:bg-[var(--secondary-color)] sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
           >
@@ -586,6 +601,7 @@ export default function StickyLoginForm({ autoOpen = false }) {
               // Guest: login popup first (link stays as a no-JS fallback)
               event.preventDefault();
               setError("");
+              setLoginType("");
               setOpen(true);
             }}
             aria-label="Post your property for free"
