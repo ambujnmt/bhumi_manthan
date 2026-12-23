@@ -9,12 +9,11 @@ export default function ResendOtp() {
   const router = useRouter();
   const { email } = router.query;
 
-  if (!router.isReady) return null;   // ✅ ADD THIS
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  if (!email) return null;
+  if (!router.isReady || !email) return null;
 
   const handleResend = async () => {
     setLoading(true);

@@ -34,4 +34,13 @@ export const saveCachedProperties = (properties = []) => {
 
 export const saveCachedProperty = (property) => saveCachedProperties([property]);
 
+// Logout: the next user of this tab must not see them
+export const clearCachedProperties = () => {
+    cache = null;
+
+    try {
+        sessionStorage.removeItem(CACHE_KEY);
+    } catch (e) { }
+};
+
 export const getCachedProperty = (id) => (id ? readCache()[id] || null : null);

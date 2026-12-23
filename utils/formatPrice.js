@@ -3,7 +3,8 @@ export const formatPropertyPrice = (price, emptyText = "Price on Request") => {
   const amount = Number(price);
 
   if (!price || Number.isNaN(amount) || amount <= 0) return emptyText;
-  if (amount >= 10000000) return `₹${(amount / 10000000).toFixed(2)} Cr`;
+  // 99,99,500 and up rounds to 1.00 Cr (not "100.00 Lakh")
+  if (amount >= 9999500) return `₹${(amount / 10000000).toFixed(2)} Cr`;
   if (amount >= 100000) return `₹${(amount / 100000).toFixed(2)} Lakh`;
 
   return `₹${amount.toLocaleString("en-IN")}`;
@@ -13,10 +14,10 @@ export const formatPropertyPrice = (price, emptyText = "Price on Request") => {
 export const formatDistance = (distanceKm) => {
   const km = Number(distanceKm);
 
-  if (distanceKm === undefined || distanceKm === null || Number.isNaN(km)) return "";
-  if (km < 1) return `${Math.max(Math.round(km * 1000), 50)} m away`;
+  if (distanceKm === undefined || distanceKm === null || distanceKm === "" || Number.isNaN(km)) return "";
+  if (km < 0.9995) return `${Math.max(Math.round(km * 1000), 50)} m away`;
 
-  return `${km < 10 ? km.toFixed(1) : Math.round(km)} km away`;
+  return `${km < 9.95 ? km.toFixed(1) : Math.round(km)} km away`;
 };
 
 // <img onError={imageFallback("/assets/img/prop-1.png")} />

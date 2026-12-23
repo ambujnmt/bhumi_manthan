@@ -21,7 +21,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { loginUser } from "@/utils/fetchApi";
 import { useUser } from "../../context/UserContext";
 import { adminHomePath, hasAdminAccess } from "../../utils/adminPermissions";
-import { onOpenLoginPopup } from "../../utils/loginPopup";
+import { isSameSitePath, onOpenLoginPopup } from "../../utils/loginPopup";
 import { clearPostLoginRedirect, postLoginRedirect } from "../../utils/postLoginRedirect";
 
 // "Create an account" -> sign-up popup (same as header Register)
@@ -64,7 +64,7 @@ const markDismissed = () => {
 
 // Page to open after login (?login=1&next=/admin/...): same-site paths only
 const safeNext = (value) =>
-  typeof value === "string" && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/login")
+  isSameSitePath(value) && !value.startsWith("/login")
     ? value
     : "";
 
