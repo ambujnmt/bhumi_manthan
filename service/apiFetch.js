@@ -92,7 +92,7 @@ export const getAuthToken = async () => {
 // export const getWebsiteData = async (id, params={}) => {
 //     const response = await fetchWithOutToken(`/api/s/website/${id}/data`, params);
 //     if (response.error) {
-      console.error('Error fetching website:', response.error);
+//       console.error('Error fetching website:', response.error);
 //       return { error: response.error, details: response?.details };
 //     }
 //     return response;

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Cookies from "js-cookie";
 import { resetFirebaseChat } from "../utils/firebaseChat";
 import { logoutApi } from "../utils/fetchApi";
+import { clearCachedProperties } from "../utils/adminPropertyCache";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -184,6 +185,7 @@ export const UserProvider = ({ children }) => {
 
     // Chat: sign out of Firebase so next login gets its own chats
     resetFirebaseChat();
+    clearCachedProperties();
 
     // First clear React state
     setUser(null);

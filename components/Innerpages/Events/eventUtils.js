@@ -131,12 +131,26 @@ export const eventVenue = (event) => [event?.location, event?.city].filter(Boole
 // Google Calendar "add event" link
 export const googleCalendarUrl = (event) => {
     const day = (value) => String(value || "").slice(0, 10).replace(/-/g, "");
-    const time = (value) => String(value || "00:00:00").slice(0, 8).replace(/:/g, "");
+    const time = (value) => String(value || "00:00:00").slice(0, 8).replace(/:/g, "").padEnd(6, "0");
+
+    const startTime = time(event?.start_time);
+    const endTime = event?.end_time ? time(event.end_time) : "235900";
+    let endDay = day(lastDay(event));
+
+    // 18:00 - 02:00 = ends the next morning
+    if (endDay && endDay === day(event?.event_date) && endTime <= startTime) {
+        const next = parseEventDate(event.event_date);
+
+        if (next) {
+            next.setDate(next.getDate() + 1);
+            endDay = [next.getFullYear(), next.getMonth() + 1, next.getDate()].map((part) => String(part).padStart(2, "0")).join("");
+        }
+    }
 
     const params = new URLSearchParams({
         action: "TEMPLATE",
         text: event?.title || "Event",
-        dates: `${day(event?.event_date)}T${time(event?.start_time)}/${day(lastDay(event))}T${time(event?.end_time)}`,
+        dates: `${day(event?.event_date)}T${startTime}/${endDay}T${endTime}`,
         details: event?.description || "",
         location: [event?.location, event?.address].filter(Boolean).join(", "),
         ctz: "Asia/Kolkata",

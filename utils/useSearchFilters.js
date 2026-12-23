@@ -224,7 +224,7 @@ export const budgetLabel = (options, type, value) => {
   if (found) return `₹${found.label}`;
 
   const amount = Number(value);
-  if (amount >= 10000000) return `₹${+(amount / 10000000).toFixed(2)} Cr`;
+  if (amount >= 9999500) return `₹${+(amount / 10000000).toFixed(2)} Cr`;
   if (amount >= 100000) return `₹${+(amount / 100000).toFixed(2)} L`;
   return `₹${amount.toLocaleString("en-IN")}`;
 };

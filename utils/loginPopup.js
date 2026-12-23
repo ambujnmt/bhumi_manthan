@@ -6,10 +6,15 @@
 //   openLoginPopup()           -> true when a popup opened (low level)
 
 /**
+ * Path of this website only. Browsers read "/\\site.com" and "/<tab>/site.com" as "//site.com" (another site).
+ */
+export const isSameSitePath = (value) => typeof value === "string" && /^\/(?!\/)[^\\\t\r\n]*$/.test(value);
+
+/**
  * URL that opens the login popup, then goes to `next` after login
  */
 export const loginUrl = (next = "") => {
-  const safe = typeof next === "string" && next.startsWith("/") && !next.startsWith("//") ? next : "";
+  const safe = isSameSitePath(next) ? next : "";
 
   return safe && safe !== "/" ? `/?login=1&next=${encodeURIComponent(safe)}` : "/?login=1";
 };

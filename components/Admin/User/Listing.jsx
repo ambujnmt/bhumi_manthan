@@ -244,6 +244,9 @@ const [deleteLoading, setDeleteLoading] = useState(false);
     const [pageIndex, setPageIndex] = useState(0);
     const [pageSize, setPageSize] = useState(() => defaultPageSize(urlTab));
 
+// +1 = load the list again
+const [reloadUsers, setReloadUsers] = useState(0);
+
 useEffect(() => {
     const fetchUsers = async () => {
         setLoading(true);
@@ -267,7 +270,7 @@ useEffect(() => {
     };
 
     fetchUsers();
-}, [showDeleted]);
+}, [showDeleted, reloadUsers]);
 
     // 🔎 SEARCH FILTER
 const filteredUsers = useMemo(() => {
@@ -479,7 +482,7 @@ const handleDeleteConfirm = async () => {
             setAutoRoleOpen(false);
 
             // Existing users got a role: reload the list so the Admin Role badge shows
-            if (res?.data?.assigned) fetchUsers();
+            if (res?.data?.assigned) setReloadUsers((count) => count + 1);
         } catch (error) {
             setModalError(error?.message || "Something went wrong.");
         } finally {
