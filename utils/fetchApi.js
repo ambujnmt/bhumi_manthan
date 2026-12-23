@@ -1129,8 +1129,11 @@ export const getPropertyCategories = async () => {
 
 // website events (active only)
 // location { latitude, longitude, radius } -> only events near user, nearest first (+ distance_km)
-export const getEvents = async (limit = 10, location = null) => {
+// status: "live" | "upcoming" | "past" ("" = live + upcoming)
+export const getEvents = async (limit = 10, location = null, status = "") => {
   const params = new URLSearchParams({ limit: String(limit) });
+
+  if (status) params.set("status", status);
 
   if (location?.latitude != null && location?.longitude != null) {
     params.set("latitude", String(location.latitude));
@@ -1149,6 +1152,22 @@ export const getEvents = async (limit = 10, location = null) => {
   }
 
   return data;
+};
+
+// Events page: live + upcoming and completed ones in one list
+// location -> only events within its radius, each with distance_km
+export const getEventsWithPast = async (limit = 500, location = null) => {
+  const [current, past] = await Promise.all([
+    getEvents(limit, location),
+    // Completed events failed to load -> the page still shows the others
+    getEvents(limit, location, "past").catch(() => null),
+  ]);
+
+  // An event that ended today can be in both lists
+  const byId = new Map();
+  [...(current?.data?.events ?? []), ...(past?.data?.events ?? [])].forEach((event) => byId.set(event.id, event));
+
+  return [...byId.values()];
 };
 
 // website event detail (slug or id)

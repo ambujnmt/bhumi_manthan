@@ -74,7 +74,11 @@ const stop = () => {
 
 // After approve / reject / request changes: badge + lists update at once
 export const refreshApprovalCounts = () => {
-  if (typeof window !== "undefined") fetchCounts();
+  if (typeof window === "undefined") return;
+
+  // A request already on its way may still have the old numbers: ask again after it
+  if (inflight) inflight.then(fetchCounts);
+  else fetchCounts();
 };
 
 // Before the browser paints (no 0 -> count blink); plain effect on the server

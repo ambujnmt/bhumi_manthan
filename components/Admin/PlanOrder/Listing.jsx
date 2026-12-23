@@ -9,6 +9,7 @@ import Tmodal from "../../Tmodal/Tmodal";
 import Pagination from "../../Pagination/Pagination";
 import { showToast } from "../../../store/toast";
 import { useAdminPermission } from "../../../utils/adminPermissions";
+import { refreshApprovalCounts } from "../../../utils/approvalCounts";
 import {
     cancelAdminPlanOrder,
     getAdminPlanOrders,
@@ -237,6 +238,7 @@ export default function Listing() {
             showToast(res.message);
             setPayOrder(null);
             load();
+            refreshApprovalCounts(); // sidebar badge
         } catch (error) {
             setModalError(error?.message || "Failed to mark as paid.");
         } finally {
@@ -254,6 +256,7 @@ export default function Listing() {
             showToast(res.message);
             setCancelOrder(null);
             load();
+            refreshApprovalCounts(); // sidebar badge
         } catch (error) {
             setModalError(error?.message || "Failed to cancel the order.");
         } finally {
@@ -297,6 +300,7 @@ export default function Listing() {
             showToast(res.message);
             setRecordOpen(false);
             load();
+            refreshApprovalCounts(); // sidebar badge
         } catch (error) {
             setModalError(error?.message || "Failed to record the payment.");
         } finally {

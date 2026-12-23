@@ -44,6 +44,32 @@ describe("admin property cache", () => {
   });
 });
 
+describe("events page list", () => {
+  const load = async (past) => {
+    vi.stubGlobal("fetch", vi.fn(async (url) => (url.includes("status=past") ? past() : reply({ data: { events: [{ id: 1 }, { id: 2 }] } }))));
+    const { getEventsWithPast } = await import("../utils/fetchApi");
+    return (await getEventsWithPast()).map((event) => event.id);
+  };
+
+  it("has completed events too, each event once", async () => {
+    expect(await load(() => reply({ data: { events: [{ id: 2 }, { id: 3 }] } }))).toEqual([1, 2, 3]);
+  });
+
+  it("asks both lists for the visitor's location", async () => {
+    const fetch = vi.fn(async () => reply({ data: { events: [] } }));
+    vi.stubGlobal("fetch", fetch);
+    const { getEventsWithPast } = await import("../utils/fetchApi");
+    await getEventsWithPast(500, { latitude: 28.6, longitude: 77.3 });
+    const urls = fetch.mock.calls.map(([url]) => url);
+    expect(urls.filter((url) => url.includes("latitude=28.6"))).toHaveLength(2);
+    expect(urls.filter((url) => url.includes("status=past"))).toHaveLength(1);
+  });
+
+  it("still shows the others when completed events fail", async () => {
+    expect(await load(() => reply({ message: "x" }, false, 500))).toEqual([1, 2]);
+  });
+});
+
 describe("API helpers never throw on a server error page", () => {
   it.each(["registerUser", "verifyOtp", "resendOtp", "loginUser"])("%s", async (name) => {
     const api = await import("../utils/fetchApi");

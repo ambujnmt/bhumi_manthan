@@ -112,7 +112,7 @@ export default function SideMenu({
   const unreadTotal = canChat ? chatUnread : 0;
 
   // Pending approval counts (Property Requests / Project Requests badges)
-  const canSeeRequests = can('property_requests.view') || can('project_requests.view') || can('event_requests.view') || can('blog_requests.view') || can('reviews.view') || can('event_enquiries.view') || can('featured_agents.view');
+  const canSeeRequests = can('plans.view') || can('appointments.view') || can('leads.view') || can('contact_messages.view') || can('property_requests.view') || can('project_requests.view') || can('event_requests.view') || can('blog_requests.view') || can('reviews.view') || can('event_enquiries.view') || can('featured_agents.view');
   // Shared across pages + sessionStorage: badge keeps its number on page change / reload (no blink)
   const approvalCounts = useApprovalCounts(canSeeRequests);
 
@@ -629,8 +629,11 @@ export default function SideMenu({
                 )}
               </div>
 
+              {/* pending appointments */}
+              {renderCountBadge(approvalCounts.appointments)}
+
               {!isCollapsed && isAppointmentActive && (
-                <span className="h-5 w-1 rounded-full bg-[#E87722]" />
+                <span className="ml-2 h-5 w-1 rounded-full bg-[#E87722]" />
               )}
             </Link>
           )}
@@ -938,8 +941,11 @@ export default function SideMenu({
                 )}
               </div>
 
+              {/* leads with status "new" */}
+              {renderCountBadge(approvalCounts.leads)}
+
               {!isCollapsed && isLeadActive && (
-                <span className="h-5 w-1 rounded-full bg-[#E87722]" />
+                <span className="ml-2 h-5 w-1 rounded-full bg-[#E87722]" />
               )}
             </Link>
           )}
@@ -1093,8 +1099,11 @@ export default function SideMenu({
       )}
     </div>
 
+    {/* pending orders */}
+    {renderCountBadge(approvalCounts.plan_orders)}
+
     {!isCollapsed && isPlanOrderActive && (
-      <span className="h-5 w-1 rounded-full bg-[#E87722]" />
+      <span className="ml-2 h-5 w-1 rounded-full bg-[#E87722]" />
     )}
   </Link>
 )}
@@ -1997,8 +2006,11 @@ export default function SideMenu({
                 )}
               </div>
 
+              {/* unread messages */}
+              {renderCountBadge(approvalCounts.contact_messages)}
+
               {!isCollapsed && isContactActive && (
-                <span className="h-5 w-1 rounded-full bg-[#E87722]" />
+                <span className="ml-2 h-5 w-1 rounded-full bg-[#E87722]" />
               )}
             </Link>
           )}

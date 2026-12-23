@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  dateBadge, formatEventDate, formatEventDateRange, formatEventTime, googleCalendarUrl, isEventLive, isUpcomingEvent, mapUrl, splitEvents,
+  dateBadge, formatEventDate, formatEventDateRange, formatEventTime, googleCalendarUrl, isEventLive, isUpcomingEvent, mapUrl, nearbyOrAll, nearestFirst, splitEvents,
 } from "../components/Innerpages/Events/eventUtils";
 
 const event = (values) => ({ event_date: "2026-11-15", start_time: "10:00:00", end_time: "18:00:00", ...values });
@@ -36,6 +36,25 @@ describe("events", () => {
     const [a, b, c, d] = ["2026-11-20", "2026-11-15", "2026-11-01", "2026-11-10"].map((event_date) => event({ event_date }));
     expect(splitEvents([a, b, c, d])).toEqual({ upcoming: [b, a], past: [d, c] });
     expect(isUpcomingEvent(event({ event_date: "2026-11-10", end_date: "2026-11-15" }))).toBe(true);
+  });
+
+  it("completed as soon as the end time is over, in India", () => {
+    expect(isUpcomingEvent(event(), at("2026-11-15T18:00:00"))).toBe(true);
+    expect(isUpcomingEvent(event(), at("2026-11-15T18:01:00"))).toBe(false);
+    const night = event({ start_time: "18:00:00", end_time: "02:00:00" });
+    expect(isUpcomingEvent(night, at("2026-11-16T01:00:00"))).toBe(true);
+    expect(isUpcomingEvent(night, at("2026-11-16T02:01:00"))).toBe(false);
+    expect(isUpcomingEvent(event({ end_date: "2026-11-16" }), at("2026-11-15T22:00:00"))).toBe(true);
+    // First render: what the API said, so server and browser HTML match
+    expect(isUpcomingEvent(event({ event_status: "past" }), null)).toBe(false);
+    expect(isUpcomingEvent(event({ event_status: "live" }), null)).toBe(true);
+  });
+
+  it("near the visitor: only those, nearest first; none near: all", () => {
+    const [far, a, b, near] = [{ id: 1, distance_km: 40 }, { id: 2 }, { id: 3 }, { id: 4, distance_km: 0 }];
+    expect(nearestFirst([a, far, b, near])).toEqual([near, far, a, b]);
+    expect(nearbyOrAll([near, far, a])).toEqual([near, far]);
+    expect(nearbyOrAll([a, b])).toEqual([a, b]);
   });
 
   it("calendar link never ends before it starts", () => {

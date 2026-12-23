@@ -1,7 +1,7 @@
 import EventList, { EVENTS_LIMIT } from "@/components/Innerpages/Events/EventList";
 import Header from "../../../components/Home/Menu/Header";
 import Footer from "../../../components/Home/Menu/Footer";
-import { getEvents } from "../../../utils/fetchApi";
+import { getEventsWithPast } from "../../../utils/fetchApi";
 import { fetchPageBanner } from "../../../components/Common/PageBannerImage";
 
 export default function Events({ events, banner }) {
@@ -19,8 +19,7 @@ export async function getStaticProps() {
     let events = null;
 
     try {
-        const res = await getEvents(EVENTS_LIMIT);
-        events = res?.data?.events ?? [];
+        events = await getEventsWithPast(EVENTS_LIMIT);
     } catch (error) {
         // API down at build time -> EventList loads events in browser
         console.error("Events fetch error:", error?.message);

@@ -14,7 +14,7 @@ export default function EventCard({ event }) {
     const now = useNow(30000);
     const live = Boolean(now) && isEventLive(event, now);
     const distance = formatDistance(event.distance_km);
-    const upcoming = isUpcomingEvent(event);
+    const upcoming = isUpcomingEvent(event, now);
     const href = `/web/events/${event.slug || event.id}`;
     const badge = dateBadge(event);
     const venue = eventVenue(event);
@@ -55,7 +55,7 @@ export default function EventCard({ event }) {
                         </span>
                     )
                 ) : (
-                    <span className="absolute right-3 top-3 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white">
+                    <span className="absolute bottom-3 left-3 rounded-full bg-[var(--secondary-color)] px-3 py-1 text-[11px] font-bold text-white shadow">
                         Completed
                     </span>
                 )}

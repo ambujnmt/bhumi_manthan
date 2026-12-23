@@ -37,7 +37,7 @@ const splitWhen = (label = "") => {
   return at > 0 ? [label.slice(0, at), label.slice(at + 2)] : [label, ""];
 };
 
-export default function AppointmentList({ getBookableUrl }) {
+export default function AppointmentList({ getBookableUrl, onStatusChange }) {
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -86,6 +86,7 @@ export default function AppointmentList({ getBookableUrl }) {
 
     try {
       await updateAppointmentStatus(id, nextStatus);
+      onStatusChange?.();
       await load();
     } catch (err) {
       setError(err.message);

@@ -1379,6 +1379,10 @@ export const getAdminLeads = (query) => adminJsonRequest(`leads/all${pageQuery(q
 
 export const updateLeadStatus = (leadId, status) => adminJsonRequest(`leads/status/${leadId}`, "POST", { status });
 
+// Every lead the filters match. filters: same as the list, + max_id of the list
+export const updateAllLeadStatus = (newStatus, filters) =>
+  adminJsonRequest("leads/status-all", "POST", { ...filters, new_status: newStatus });
+
 export const deleteLead = (leadId) => adminJsonRequest(`leads/delete/${leadId}`, "DELETE");
 
 // bhumi-admin-lead-sales (sell leads to sellers / brokers + revenue)

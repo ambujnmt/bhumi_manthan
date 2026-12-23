@@ -11,12 +11,14 @@ import { actionButtonClass } from "../actionButtonClass";
 import { AiOutlineEye } from "react-icons/ai";
 import { showToast } from "../../../store/toast";
 import { useAdminPermission } from "../../../utils/adminPermissions";
-import { deleteLead, downloadLeads, getAdminLeads, getLeadSaleOptions, updateLeadStatus } from "../../../utils/adminFetchApi";
+import { deleteLead, downloadLeads, getAdminLeads, getLeadSaleOptions, updateAllLeadStatus, updateLeadStatus } from "../../../utils/adminFetchApi";
 import useAdminPagedList from "../../../utils/useAdminPagedList";
 import { useUser } from "../../../context/UserContext";
 import SellLeadModal from "./SellLeadModal";
+import StatusMenu, { STATUS_KEYS, StatusPill, statusLabel } from "./StatusMenu";
 import SearchableSelect from "../PropertyManagement/SearchableSelect";
 import { getStates } from "../../../utils/fetchApi";
+import { refreshApprovalCounts } from "../../../utils/approvalCounts";
 import DownloadSellModal, { DownloadHistoryModal } from "./DownloadSellModal";
 
 // Lead type tabs
@@ -81,19 +83,6 @@ const mergeNames = (values) => {
         if (key && !map.has(key)) map.set(key, String(value).trim());
     });
     return [...map.values()].sort((a, b) => a.localeCompare(b));
-};
-
-const STATUS_STYLES = {
-    new: "bg-blue-100 text-blue-800",
-    contacted: "bg-amber-100 text-amber-800",
-    interested: "bg-green-100 text-green-800",
-    closed: "bg-gray-200 text-gray-700",
-    not_interested: "bg-red-100 text-red-700",
-};
-
-const statusLabel = (status) => {
-    const text = (status || "").replace(/_/g, " ");
-    return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
 const formatDay = (value) =>
@@ -309,7 +298,7 @@ export default function Listing() {
         }
     );
 
-    const statuses = result?.statuses || Object.keys(STATUS_STYLES);
+    const statuses = result?.statuses || STATUS_KEYS;
     const categories = result?.categories || NO_ROWS;
     const listingTypes = result?.listing_types || NO_ROWS;
     // States / cities / types found in all leads (filter options)
@@ -433,6 +422,7 @@ export default function Listing() {
 
             setLeads((prev) => prev.map((item) => (item.id === lead.id ? { ...item, ...(saved || { status }) } : item)));
             setViewLead((current) => (current?.id === lead.id ? { ...current, status } : current));
+            refreshApprovalCounts(); // sidebar badge: new leads
             // It may not match the status filter any more
             if (statusFilter) reload({ silent: true });
             showToast(res?.message || "Lead status updated.");
@@ -443,6 +433,26 @@ export default function Listing() {
         }
     };
 
+    // One status for every lead the filters show (all pages)
+    const [bulkStatus, setBulkStatus] = useState("");
+    const [bulkSaving, setBulkSaving] = useState(false);
+
+    const confirmBulkStatus = async () => {
+        setBulkSaving(true);
+
+        try {
+            const res = await updateAllLeadStatus(bulkStatus, exportParams());
+            refreshApprovalCounts();
+            reload({ silent: true });
+            showToast(res?.message || "Lead status updated.");
+            setBulkStatus("");
+        } catch (error) {
+            showToast(error?.message || "Unable to update status.", "error");
+        } finally {
+            setBulkSaving(false);
+        }
+    };
+
     const confirmDelete = async () => {
         if (!deleteTarget) return;
 
@@ -450,6 +460,7 @@ export default function Listing() {
 
         try {
             const res = await deleteLead(deleteTarget.id);
+            refreshApprovalCounts();
             reload({ silent: true });
             showToast(res?.message || "Lead deleted.");
             setDeleteTarget(null);
@@ -493,26 +504,15 @@ export default function Listing() {
     // Bought leads are read only for the seller / broker who bought them
     const statusSelect = (lead) =>
         canEdit && !lead.purchased ? (
-            <div className="flex items-center gap-1.5">
-                <select
-                    value={lead.status || "new"}
-                    disabled={savingId === lead.id}
-                    onChange={(e) => changeStatus(lead, e.target.value)}
-                    aria-label={`Status of lead from ${lead.name}`}
-                    className={`w-[140px] cursor-pointer rounded-full border-0 py-1 pl-2.5 pr-6 text-xs font-semibold outline-none ${STATUS_STYLES[lead.status] || "bg-gray-100"}`}
-                >
-                    {statuses.map((status) => (
-                        <option key={status} value={status} className="bg-white text-[#1A1F36]">
-                            {statusLabel(status)}
-                        </option>
-                    ))}
-                </select>
-                {savingId === lead.id && <Spinner size="sm" />}
-            </div>
+            <StatusMenu
+                value={lead.status || "new"}
+                statuses={statuses}
+                saving={savingId === lead.id}
+                onChange={(status) => changeStatus(lead, status)}
+                label={`Status of lead from ${lead.name}`}
+            />
         ) : (
-            <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_STYLES[lead.status] || "bg-gray-100"}`}>
-                {statusLabel(lead.status)}
-            </span>
+            <StatusPill status={lead.status} />
         );
 
     // Admin: who bought it / seller: bought from admin
@@ -635,21 +635,16 @@ export default function Listing() {
                         />
                     </div>
 
-                    <select
+                    <StatusMenu
                         value={statusFilter}
-                        onChange={(e) => {
-                            setStatusFilter(e.target.value);
-                        }}
-                        aria-label="Filter by status"
-                        className={`col-span-6 h-10 w-full min-w-0 rounded-lg border bg-white px-3 text-sm outline-none focus:border-[#E87722] md:col-span-3 lg:col-span-2 ${
-                            statusFilter ? "border-[#E87722] font-semibold text-[#E87722]" : "border-gray-300 text-[#1A1F36]"
+                        statuses={statuses}
+                        onChange={setStatusFilter}
+                        label="Filter by status"
+                        allLabel="All statuses"
+                        className={`col-span-6 h-10 w-full min-w-0 rounded-lg border bg-white px-3 text-sm focus-visible:border-[#E87722] md:col-span-3 lg:col-span-2 ${
+                            statusFilter ? "border-[#E87722] font-semibold text-[#E87722]" : "border-gray-300 text-[#1A1F36] hover:border-gray-400"
                         }`}
-                    >
-                        <option value="">All statuses</option>
-                        {statuses.map((status) => (
-                            <option key={status} value={status}>{statusLabel(status)}</option>
-                        ))}
-                    </select>
+                    />
 
                     {/* State / City: every state & city, with search */}
                     {[
@@ -855,6 +850,18 @@ export default function Listing() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
+                    {canEdit && (
+                        <StatusMenu
+                            value=""
+                            statuses={statuses}
+                            onChange={setBulkStatus}
+                            // Search still being typed: the list does not show it yet
+                            disabled={loading || total === 0 || search.trim() !== appliedSearch}
+                            label="Change status of all leads in this list"
+                            placeholder="Change all status"
+                            className="h-9 whitespace-nowrap rounded-lg border border-[#E87722] bg-white px-3 text-xs font-semibold text-[#E87722] hover:bg-orange-50"
+                        />
+                    )}
                     {canSell && (
                         <button
                             type="button"
@@ -1193,6 +1200,44 @@ export default function Listing() {
                         </div>
                     );
                 })()}
+            </Tmodal>
+
+            {/* Status of all leads in the list */}
+            <Tmodal
+                isOpen={Boolean(bulkStatus)}
+                onClose={() => !bulkSaving && setBulkStatus("")}
+                title="Change Status of All Leads"
+                footer={
+                    <div className="flex gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setBulkStatus("")}
+                            disabled={bulkSaving}
+                            className="rounded-lg border border-gray-300 px-4 py-2 text-gray-700"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            onClick={confirmBulkStatus}
+                            disabled={bulkSaving}
+                            className="flex items-center gap-2 rounded-lg bg-[#E87722] px-4 py-2 text-white hover:bg-[#d0661a] disabled:opacity-60"
+                        >
+                            {bulkSaving && <Spinner size="sm" color="white" />}
+                            Change All
+                        </button>
+                    </div>
+                }
+            >
+                <p className="text-gray-600">
+                    Change{" "}
+                    <span className="font-semibold text-gray-900">
+                        {uniqueOnly ? `all enquiries of ${total} buyer${total === 1 ? "" : "s"}` : `${total} lead${total === 1 ? "" : "s"}`}
+                    </span>{" "}
+                    in this list (all pages) to <span className="font-semibold text-gray-900">{statusLabel(bulkStatus)}</span>? Their current statuses
+                    will be replaced and cannot be restored.
+                    {isOwnerPanel && " Leads you bought are not changed."}
+                </p>
             </Tmodal>
 
             {/* Delete */}
