@@ -17,7 +17,7 @@ import {
     FaUsers,
     FaChevronRight, // <-- add
 } from "react-icons/fa";
-import { getEvents, getStates } from "../../../utils/fetchApi";
+import { getEventsWithPast, getStates } from "../../../utils/fetchApi";
 import SearchableSelect from "../../Admin/PropertyManagement/SearchableSelect";
 import useUserLocation from "../../../utils/useUserLocation";
 import useNow from "../../../utils/useNow";
@@ -31,6 +31,8 @@ import {
     formatEventTime,
     googleCalendarUrl,
     isEventLive,
+    nearbyOrAll,
+    nearestFirst,
     parseEventDate,
     splitEvents,
 } from "./eventUtils";
@@ -275,8 +277,7 @@ export default function EventList({ initialEvents = null, initialBanner }) {
 
         const fetchEvents = async () => {
             try {
-                const res = await getEvents(EVENTS_LIMIT);
-                setEvents(res?.data?.events ?? []);
+                setEvents(await getEventsWithPast(EVENTS_LIMIT));
             } catch (error) {
                 console.error("Failed to fetch events:", error);
             } finally {
@@ -296,12 +297,12 @@ export default function EventList({ initialEvents = null, initialBanner }) {
 
         let active = true;
 
-        getEvents(EVENTS_LIMIT, location)
-            .then((res) => {
+        getEventsWithPast(EVENTS_LIMIT, location)
+            .then((nearEvents) => {
                 if (!active) return;
 
                 const map = {};
-                (res?.data?.events || []).forEach((event) => {
+                nearEvents.forEach((event) => {
                     // Old API has no distance -> ignored
                     if (event.distance_km != null) map[event.id] = event.distance_km;
                 });
@@ -389,7 +390,7 @@ export default function EventList({ initialEvents = null, initialBanner }) {
         const withDistance = events.map((event) =>
             distances[event.id] != null ? { ...event, distance_km: distances[event.id] } : event
         );
-        const split = splitEvents(withDistance);
+        const split = splitEvents(withDistance, now);
 
         const rank = (event) => {
             const live = Boolean(now && isEventLive(event, now));
@@ -401,6 +402,9 @@ export default function EventList({ initialEvents = null, initialBanner }) {
         split.upcoming = [...split.upcoming].sort(
             (a, b) => rank(a) - rank(b) || (rank(a) <= 1 ? a.distance_km - b.distance_km : 0)
         );
+
+        // Past: nearest first, then the others (latest first)
+        split.past = nearestFirst(split.past);
 
         return split;
     }, [events, distances, now]);
@@ -419,11 +423,11 @@ export default function EventList({ initialEvents = null, initialBanner }) {
     // Events within 50 km of the visitor (location from IP), nearest first
     const nearbyEvents = all.upcoming.filter((event) => event.distance_km != null);
 
-    // Upcoming tab: events near visitor -> only those (far cities hidden).
+    // Both tabs: events near visitor -> only those (far cities hidden).
     // Search / city / type filter -> all matching events, so other cities can still be found.
     // None nearby / location unknown -> all events (as before).
-    const upcoming = (filtering || nearbyEvents.length === 0 ? all.upcoming : nearbyEvents).filter(matches);
-    const past = all.past.filter(matches);
+    const upcoming = (filtering ? all.upcoming : nearbyOrAll(all.upcoming)).filter(matches);
+    const past = (filtering ? all.past : nearbyOrAll(all.past)).filter(matches);
 
     // Big cards - only while not filtering:
     // events near visitor -> nearby LIVE events (or the nearest event if none is live);
@@ -651,12 +655,14 @@ export default function EventList({ initialEvents = null, initialBanner }) {
                                     {pageList.map((event, index) => (
                                         <div key={event.id} className="relative">
                                             <EventCard event={event} />
-                                            {/* Card icon (top-right corner) */}
-                                            <EventIcon
-                                                event={event}
-                                                index={pageStart + index + 1}
-                                                className="absolute -top-3 right-4 z-10"
-                                            />
+                                            {/* Card icon (top-right corner); LIVE events have the LIVE badge there */}
+                                            {!(now && isEventLive(event, now)) && (
+                                                <EventIcon
+                                                    event={event}
+                                                    index={pageStart + index + 1}
+                                                    className="absolute -top-3 right-4 z-10"
+                                                />
+                                            )}
                                         </div>
                                     ))}
                                 </div>

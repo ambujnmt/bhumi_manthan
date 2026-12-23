@@ -61,16 +61,6 @@ export const formatEventDateRange = (event, options) => {
     return `${days} ${month}`;
 };
 
-// Event is upcoming until its last day is over (today counts as upcoming)
-export const isUpcomingEvent = (event) => {
-    const date = parseEventDate(lastDay(event));
-    const today = new Date();
-
-    today.setHours(0, 0, 0, 0);
-
-    return Boolean(date) && date >= today;
-};
-
 // Current date + time in India (event times are IST, visitor may be anywhere)
 const indiaNow = (now = Date.now()) => {
     const parts = new Intl.DateTimeFormat("en-CA", {
@@ -111,15 +101,49 @@ export const isEventLive = (event, now = Date.now()) => {
     return (date >= first && date <= last && time >= start) || (yesterday >= first && yesterday <= last && time <= end);
 };
 
+/**
+ * Not completed: end time of the last day is not over yet (Indian time, same rule as the API's event_status).
+ * now = null (first render, same on server and browser) -> event_status sent by the API.
+ */
+export const isUpcomingEvent = (event, now = Date.now()) => {
+    if (!event?.event_date) return false;
+    if (now === null && event.event_status) return event.event_status !== "past";
+
+    const at = now ?? Date.now();
+    const { date, time } = indiaNow(at);
+    const last = String(lastDay(event)).slice(0, 10);
+    const start = String(event.start_time || "00:00").slice(0, 5);
+    const end = String(event.end_time || "23:59").slice(0, 5);
+
+    // End before start (18:00 - 02:00) = ends the morning after the last day
+    const endsOn = end > start ? date : indiaNow(at - 86400000).date;
+
+    return last > endsOn || (last === endsOn && time <= end);
+};
+
 // Upcoming: soonest first, past: latest first
-export const splitEvents = (events = []) => {
+export const splitEvents = (events = [], now = Date.now()) => {
     const byDate = (a, b) =>
         (parseEventDate(a.event_date)?.getTime() ?? 0) - (parseEventDate(b.event_date)?.getTime() ?? 0);
 
     return {
-        upcoming: events.filter(isUpcomingEvent).sort(byDate),
-        past: events.filter((event) => !isUpcomingEvent(event)).sort((a, b) => byDate(b, a)),
+        upcoming: events.filter((event) => isUpcomingEvent(event, now)).sort(byDate),
+        past: events.filter((event) => !isUpcomingEvent(event, now)).sort((a, b) => byDate(b, a)),
     };
+};
+
+// Events with a distance (near the visitor) first, nearest on top; the rest keep their order
+export const nearestFirst = (events) =>
+    [...events].sort((a, b) => {
+        if (a.distance_km == null || b.distance_km == null) return (a.distance_km == null) - (b.distance_km == null);
+        return a.distance_km - b.distance_km;
+    });
+
+// Only the events near the visitor; none near / location unknown -> all
+export const nearbyOrAll = (events) => {
+    const nearby = events.filter((event) => event.distance_km != null);
+
+    return nearby.length > 0 ? nearby : events;
 };
 
 // "Noida, Uttar Pradesh"

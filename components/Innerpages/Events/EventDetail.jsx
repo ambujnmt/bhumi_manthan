@@ -27,9 +27,10 @@ import EventImage from "./EventImage";
 import SideAds from "../../Common/Ads/SideAds";
 import useUserLocation from "../../../utils/useUserLocation";
 import { getEvents } from "../../../utils/fetchApi";
+import useNow from "../../../utils/useNow";
 
 export default function EventDetail({ event, moreEvents: serverMoreEvents = [] }) {
-    const upcoming = isUpcomingEvent(event);
+    const upcoming = isUpcomingEvent(event, useNow(30000));
 
     // More Events: visitor location (IP) known and events within 50 km -> only those, nearest first
     // (same as the events page). None nearby / location unknown -> list from the server (as before).

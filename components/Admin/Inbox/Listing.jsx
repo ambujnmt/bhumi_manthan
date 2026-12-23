@@ -292,8 +292,8 @@ export default function Listing({ type = "contact" }) {
             if (!isEvent) reload({ silent: true });
             // Sidebar Messages box refreshes its counts
             window.dispatchEvent(new Event("inbox:updated"));
-            // Sidebar "Event Enquiries" new count
-            if (type === "event") refreshApprovalCounts();
+            // Sidebar unread count (Contact Messages / Event Enquiries)
+            refreshApprovalCounts();
             if (!silent) showToast(res?.message || `${config.singular} updated successfully.`);
         } catch (error) {
             showToast(error?.message || `Failed to update ${config.singular.toLowerCase()}.`, "error");
@@ -313,7 +313,7 @@ export default function Listing({ type = "contact" }) {
 
         try {
             const res = await deleteInboxItem(config.apiType, selectedItem.id);
-            if (type === "event") refreshApprovalCounts();
+            refreshApprovalCounts();
 
             if (isEvent) {
                 setItems((previous) => previous.filter((item) => item.id !== selectedItem.id));

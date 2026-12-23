@@ -9,8 +9,9 @@ const TABS = [
 
 /**
  * Owner / admin screen. getBookableUrl(item) optionally links a row to its public page.
+ * onStatusChange() runs after an appointment is confirmed / completed / cancelled.
  */
-export default function AppointmentManager({ getBookableUrl }) {
+export default function AppointmentManager({ getBookableUrl, onStatusChange }) {
   const [tab, setTab] = useState("appointments");
 
   return (
@@ -32,7 +33,7 @@ export default function AppointmentManager({ getBookableUrl }) {
         ))}
       </div>
 
-      {tab === "appointments" ? <AppointmentList getBookableUrl={getBookableUrl} /> : <ScheduleForm />}
+      {tab === "appointments" ? <AppointmentList getBookableUrl={getBookableUrl} onStatusChange={onStatusChange} /> : <ScheduleForm />}
     </div>
   );
 }

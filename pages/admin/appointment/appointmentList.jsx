@@ -5,6 +5,7 @@ import Header from "@/components/Admin/Dashboard/Menu/Header";
 import Footer from "@/components/Admin/Dashboard/Menu/Footer";
 import PrivateRoute from "../../../components/PrivateRoute/PrivateRoute";
 import { AppointmentManager } from "../../../modules/appointments";
+import { refreshApprovalCounts } from "../../../utils/approvalCounts";
 
 const propertyUrl = (item) => (item.bookable_type === "property" ? `/web/propertyDetail/${item.bookable_id}` : null);
 
@@ -47,7 +48,7 @@ export default function Appointments() {
           <Header menuOpen={menuOpen} toggleMenu={() => setMenuOpen(!menuOpen)} />
 
           <div className="flex-1 overflow-y-auto p-4">
-            <AppointmentManager getBookableUrl={propertyUrl} />
+            <AppointmentManager getBookableUrl={propertyUrl} onStatusChange={refreshApprovalCounts} />
           </div>
 
           <Footer />
