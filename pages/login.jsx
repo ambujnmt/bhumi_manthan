@@ -5,6 +5,7 @@ import { loginUrl, openLoginPopup } from "../utils/loginPopup";
 /**
  * There is no login page any more: login is only the popup (StickyLoginForm, every page).
  * Old /login links, bookmarks and emails open the home page with the popup.
+ * Any account can log in here (admin / staff too).
  * With ?next= the user still lands where they were going after login.
  */
 export default function LoginRedirect() {

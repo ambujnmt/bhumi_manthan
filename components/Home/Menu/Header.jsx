@@ -147,9 +147,9 @@ export default function Header({ events = [] }) {
 
   // Buyer / Broker / Seller: open the login popup (same as the floating "Login" button).
   // No popup on this page -> the link opens the login page as before.
-  const openLogin = (event) => {
+  const openLogin = (event, type = "") => {
     setMobileOpen(false);
-    if (openLoginPopup()) event.preventDefault();
+    if (openLoginPopup(type)) event.preventDefault();
   };
 
   // Register: sign-up popup (same design as /signUp page)
@@ -837,8 +837,8 @@ const handleLogout = () => {
                         </div>
 
                         <NextLink
-                          href="/?login=1"
-                          onClick={openLogin}
+                          href="/?login=buyer"
+                          onClick={(event) => openLogin(event, "buyer")}
                           className="no-underline capitalize text-[14px] font-semibold text-[var(--text-color3)] hover:text-[var(--secondary-color)] transition-colors py-2"
                         >
                           Buyer
@@ -847,8 +847,8 @@ const handleLogout = () => {
                         <span>/</span>
 
                         <NextLink
-                          href="/?login=1"
-                          onClick={openLogin}
+                          href="/?login=broker"
+                          onClick={(event) => openLogin(event, "broker")}
                           className="no-underline capitalize text-[14px] font-semibold text-[var(--text-color3)] hover:text-[var(--secondary-color)] transition-colors py-2"
                         >
                           Broker
@@ -857,8 +857,8 @@ const handleLogout = () => {
                         <span>/</span>
 
                         <NextLink
-                          href="/?login=1"
-                          onClick={openLogin}
+                          href="/?login=seller"
+                          onClick={(event) => openLogin(event, "seller")}
                           className="no-underline capitalize text-[14px] font-semibold text-[var(--text-color3)] hover:text-[var(--secondary-color)] transition-colors py-2"
                         >
                           Seller
@@ -1192,24 +1192,24 @@ const handleLogout = () => {
       {/* Buyer / Broker / Seller login */}
       <div className="grid grid-cols-3 gap-2">
         <NextLink
-          href="/buyer-login"
-          onClick={openLogin}
+          href="/?login=buyer"
+          onClick={(event) => openLogin(event, "buyer")}
           className="no-underline flex items-center justify-center text-white text-sm font-medium rounded-md px-2 py-2.5 bg-[var(--primary-color)] hover:bg-[var(--secondary-color)] hover:text-white transition-all duration-500 ease-in-out whitespace-nowrap"
         >
           Buyer
         </NextLink>
 
         <NextLink
-          href="/?login=1"
-          onClick={openLogin}
+          href="/?login=broker"
+          onClick={(event) => openLogin(event, "broker")}
           className="no-underline flex items-center justify-center text-white text-sm font-medium rounded-md px-2 py-2.5 bg-[var(--primary-color)] hover:bg-[var(--secondary-color)] hover:text-white transition-all duration-500 ease-in-out whitespace-nowrap"
         >
           Broker
         </NextLink>
 
         <NextLink
-          href="/?login=1"
-          onClick={openLogin}
+          href="/?login=seller"
+          onClick={(event) => openLogin(event, "seller")}
           className="no-underline flex items-center justify-center text-white text-sm font-medium rounded-md px-2 py-2.5 bg-[var(--primary-color)] hover:bg-[var(--secondary-color)] hover:text-white transition-all duration-500 ease-in-out whitespace-nowrap"
         >
           Seller
