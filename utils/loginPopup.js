@@ -7,12 +7,10 @@
 //
 // Login type = the Buyer / Seller / Broker link clicked in the header. The popup sends it to the API,
 // which lets in only accounts with that role. Opened from anywhere else: no type, any account.
-const LOGIN_TITLES = { buyer: "Buyer Login", seller: "Seller Login", broker: "Broker Login" };
+const LOGIN_TYPES = ["buyer", "seller", "broker"];
 
 // "buyer" | "seller" | "broker", anything else (?login=1) -> ""
-export const loginTypeFor = (type) => (Object.keys(LOGIN_TITLES).includes(type) ? type : "");
-
-export const loginTitle = (type) => LOGIN_TITLES[type] || "Sign in to your account";
+export const loginTypeFor = (type) => (LOGIN_TYPES.includes(type) ? type : "");
 
 /**
  * Path of this website only. Browsers read "/\\site.com" and "/<tab>/site.com" as "//site.com" (another site).

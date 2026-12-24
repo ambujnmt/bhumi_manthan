@@ -21,7 +21,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { loginUser } from "@/utils/fetchApi";
 import { useUser } from "../../context/UserContext";
 import { adminHomePath, hasAdminAccess } from "../../utils/adminPermissions";
-import { isSameSitePath, loginTitle, loginTypeFor, onOpenLoginPopup } from "../../utils/loginPopup";
+import { isSameSitePath, loginTypeFor, onOpenLoginPopup } from "../../utils/loginPopup";
 import { clearPostLoginRedirect, postLoginRedirect } from "../../utils/postLoginRedirect";
 
 // "Create an account" -> sign-up popup (same as header Register)
@@ -414,7 +414,7 @@ export default function StickyLoginForm({ autoOpen = false }) {
                     id="login-title"
                     className="mb-0 text-2xl font-bold tracking-tight text-slate-900 [@media(max-height:620px)]:text-xl"
                   >
-                    {loginTitle(loginType)}
+                    Sign in to your account
                   </h2>
 
                   <p className="mb-0 mt-1.5 text-sm leading-6 text-slate-500">
