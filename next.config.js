@@ -9,6 +9,11 @@ const nextConfig = {
       ],
     },
 
+    // Contact Us moved to /web/contactUs: old links, emails and Google results still work
+    async redirects() {
+      return [{ source: "/user/cms/contactUs", destination: "/web/contactUs", permanent: true }];
+    },
+
     // Admin panel URL by logged in role (same /admin pages):
     // /seller/dashboard, /broker/blog/blogList, /staff/... -> /admin/...
     async rewrites() {

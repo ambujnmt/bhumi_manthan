@@ -193,7 +193,7 @@ export default function ComingSoon() {
                     </div>
                     <div className="flex shrink-0 flex-wrap justify-center gap-3">
                         <NextLink
-                            href="/user/cms/contactUs"
+                            href="/web/contactUs"
                             className="rounded-lg bg-[var(--primary-color)] px-5 py-2.5 text-sm font-semibold text-white no-underline transition hover:bg-[#d96818] hover:text-white"
                         >
                             Contact Us

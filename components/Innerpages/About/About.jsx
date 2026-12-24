@@ -90,7 +90,7 @@ export default function About({ initialAbout, initialImages }) {
                         <NextLink href="/web/property/searchProperties" className={primaryButton}>
                             Explore Properties
                         </NextLink>
-                        <NextLink href="/user/cms/contactUs" className={ghostButton}>
+                        <NextLink href="/web/contactUs" className={ghostButton}>
                             Contact Us
                         </NextLink>
                     </div>
@@ -253,7 +253,7 @@ export default function About({ initialAbout, initialImages }) {
                         <div>
                             <h2 className="mb-0 text-balance text-[32px] font-extrabold leading-tight tracking-tight text-white sm:text-[46px]">{about.contact_title}</h2>
                             {about.contact_text && <p className="mb-0 mt-[10px] max-w-md text-[17px] leading-7 text-white/85">{about.contact_text}</p>}
-                            <NextLink href="/user/cms/contactUs" className={`${primaryButton} mt-6`}>
+                            <NextLink href="/web/contactUs" className={`${primaryButton} mt-6`}>
                                 Send a Message
                             </NextLink>
                         </div>

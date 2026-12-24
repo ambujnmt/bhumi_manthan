@@ -535,11 +535,11 @@ export const fetchContactSettings = async () => {
     status: true,
     data: {
       ...contact,
-      // ContactUs page adds "&output=embed"
+      // iframe map: place of the admin's Google Map link, else the address
       location_url:
-        contact.map_url ||
+        contact.map_embed_url ||
         (contact.address
-          ? `https://maps.google.com/maps?q=${encodeURIComponent(contact.address)}`
+          ? `https://maps.google.com/maps?q=${encodeURIComponent(contact.address)}&output=embed`
           : ""),
     },
   };
