@@ -30,7 +30,7 @@ const footerDefaults = {
       title: "Quick Links",
       links: [
         { title: "About Us", href: ABOUT_PATH },
-        { title: "Contact Us", href: "/user/cms/contactUs" },
+        { title: "Contact Us", href: "/web/contactUs" },
         { title: "Careers", href: "#" },
         { title: "Blog & Articles", href: "/web/blog" },
         VIDEO_TOUR_LINK,
@@ -122,6 +122,10 @@ const withAbout = (columns) =>
     ),
   }));
 
+// Contact Us link saved before the page moved to /web/contactUs
+const withContactUs = (links) =>
+  links.map((link) => (link?.href === "/user/cms/contactUs" ? { ...link, href: "/web/contactUs" } : link));
+
 // Saved settings on top of defaults (missing keys -> default)
 export const mergeFooter = (saved) => {
   if (!saved) return { ...footerDefaults, columns: withLoansFinance(footerDefaults.columns) };
@@ -132,8 +136,12 @@ export const mergeFooter = (saved) => {
     logo: saved.logo || footerDefaults.logo,
     social: { ...footerDefaults.social, ...(saved.social || {}) },
     contact: { ...footerDefaults.contact, ...(saved.contact || {}) },
-    columns: withLoansFinance(Array.isArray(saved.columns) ? withAbout(withVideoTour(saved.columns)) : footerDefaults.columns),
-    bottom_links: Array.isArray(saved.bottom_links) ? saved.bottom_links : footerDefaults.bottom_links,
+    columns: withLoansFinance(
+      Array.isArray(saved.columns)
+        ? withAbout(withVideoTour(saved.columns)).map((column) => ({ ...column, links: withContactUs(column.links) }))
+        : footerDefaults.columns
+    ),
+    bottom_links: Array.isArray(saved.bottom_links) ? withContactUs(saved.bottom_links) : footerDefaults.bottom_links,
   };
 };
 

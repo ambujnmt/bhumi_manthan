@@ -1085,7 +1085,7 @@ export default function EventForm({ eventId, embedded = false, onSaved, onCancel
                                 </div>
                             </div>
                             <a
-                                href="/user/cms/contactUs"
+                                href="/web/contactUs"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="mt-4 flex items-center justify-center gap-2 rounded-lg border-2 bg-white py-2.5 text-[15px] font-bold no-underline"

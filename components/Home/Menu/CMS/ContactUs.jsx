@@ -257,11 +257,7 @@ export default function ContactUs() {
                         height="100%"
                         frameBorder="0"
                         style={{ border: 0 }}
-                        src={
-                            contactData?.location_url
-                                ? `${contactData.location_url}&output=embed`
-                                : ""
-                        }
+                        src={contactData?.location_url || undefined}
                         allowFullScreen
                         loading="lazy"
                         referrerPolicy="no-referrer-when-downgrade"

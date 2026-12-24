@@ -55,7 +55,7 @@ export const SIDE_AD_PAGES = {
   "/web/videoTour": "video_tour",
   "/web/plans": "plans",
   "/web/compare": "compare",
-  "/user/cms/contactUs": "contact_us",
+  "/web/contactUs": "contact_us",
   "/user/cms/faqs": "faqs",
   "/user/cms/privacyPolicy": "privacy_policy",
   "/user/cms/termsAndCondition": "terms",
