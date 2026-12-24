@@ -384,6 +384,8 @@ export default function EventList({ initialEvents = null, initialBanner }) {
         return [...map.entries()];
     }, [events]);
 
+    const typeOptions = [{ value: "", label: "All Event Types" }, ...types.map(([value, label]) => ({ value, label }))];
+
     // Upcoming order (location known): nearby LIVE, nearby (nearest first), other LIVE, rest by date.
     // Location not known -> LIVE first, then by date (as before).
     const all = useMemo(() => {
@@ -520,7 +522,7 @@ export default function EventList({ initialEvents = null, initialBanner }) {
 
             <section className="container relative -mt-14 pb-14">
                 {/* Search bar */}
-                <div className="grid grid-cols-1 gap-3 rounded-2xl bg-white p-3 shadow-[0_14px_40px_rgba(18,48,95,0.15)] md:grid-cols-2 lg:grid-cols-[1fr_180px_180px_190px_auto]">
+                <div className="grid grid-cols-1 gap-3 rounded-2xl bg-white p-3 shadow-[0_14px_40px_rgba(18,48,95,0.15)] md:grid-cols-2 lg:grid-cols-[1fr_170px_170px_235px_auto]">
                     <label className="flex items-center gap-3 rounded-xl bg-gray-50 px-4">
                         <FaSearch className="shrink-0 text-gray-400" />
                         <input
@@ -560,17 +562,18 @@ export default function EventList({ initialEvents = null, initialBanner }) {
                         buttonClassName="h-12 !rounded-xl !border-transparent !bg-gray-50 !px-4 !text-[15px]"
                     />
 
-                    <select
+                    <SearchableSelect
+                        id="event-type"
+                        name="event_type"
                         value={type}
-                        onChange={(event) => setType(event.target.value)}
-                        aria-label="Filter by event type"
-                        className="h-12 rounded-xl bg-gray-50 px-4 text-[15px] text-[var(--text-color1)] outline-none"
-                    >
-                        <option value="">All Event Types</option>
-                        {types.map(([value, label]) => (
-                            <option key={value} value={value}>{label}</option>
-                        ))}
-                    </select>
+                        options={typeOptions}
+                        onChange={setType}
+                        placeholder="All Event Types"
+                        searchPlaceholder="Search type..."
+                        emptyText="No event type found"
+                        className=""
+                        buttonClassName="h-12 !rounded-xl !border-transparent !bg-gray-50 !px-4 !text-[15px]"
+                    />
 
                     <button
                         type="button"
@@ -725,9 +728,10 @@ export default function EventList({ initialEvents = null, initialBanner }) {
                             Post it on bhumimanthan and reach genuine buyers, investors and channel partners across India.
                         </p>
                     </div>
+                    {/* bg-[#fff], not bg-white: Bootstrap bg-white is !important and blocks the hover colour */}
                     <NextLink
                         href="/admin/event/add"
-                        className="flex shrink-0 items-center gap-2 rounded-xl bg-white px-7 py-3.5 text-[15px] font-bold text-[var(--primary-color)] no-underline shadow transition hover:bg-[var(--secondary-color)] hover:text-white"
+                        className="flex shrink-0 items-center gap-2 rounded-xl bg-[#fff] px-7 py-3.5 text-[15px] font-bold text-[var(--primary-color)] no-underline shadow transition hover:bg-[var(--secondary-color)] hover:text-white"
                     >
                         Post Your Event <FaArrowRight size={12} />
                     </NextLink>

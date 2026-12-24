@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Spinner } from "@heroui/react";
 import { FaCalendarCheck, FaCheckCircle, FaWhatsapp } from "react-icons/fa";
-import { FiMail, FiMapPin, FiPhone, FiUser } from "react-icons/fi";
+import { FiMail, FiMapPin, FiMinus, FiPhone, FiPlus, FiUser } from "react-icons/fi";
 import Tmodal from "../../Tmodal/Tmodal";
 import { registerForEvent, submitEnquiryForm } from "../../../utils/fetchApi";
 import { formatEventDateRange } from "./eventUtils";
@@ -32,6 +32,13 @@ const initialForm = {
     message: "",
 };
 
+// Same limit as the API (attendees: 1-20)
+const MAX_ATTENDEES = 20;
+const clampAttendees = (value) => String(Math.min(MAX_ATTENDEES, Math.max(1, Number(value) || 1)));
+
+const stepButtonClass =
+    "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-[18px] text-[var(--primary-color)] transition hover:border-[var(--primary-color)] hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-40";
+
 const inputClass =
     "h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 text-[14px] text-[var(--text-color1)] outline-none transition focus:border-[var(--primary-color)] focus:bg-white focus:ring-2 focus:ring-orange-100";
 
@@ -59,6 +66,16 @@ export default function EventRegistrationForm({ events = [], fixedEvent = null, 
         setForm((previous) => ({ ...previous, [name]: value }));
         if (result && !result.ok) setResult(null);
     };
+
+    // Typing: digits only, never above the limit. Empty is allowed until the field loses focus.
+    const handleAttendeesType = (event) => {
+        const digits = event.target.value.replace(/\D/g, "");
+        setForm((previous) => ({ ...previous, attendees: digits ? clampAttendees(digits) : "" }));
+    };
+
+    // - / + buttons
+    const stepAttendees = (step) =>
+        setForm((previous) => ({ ...previous, attendees: clampAttendees((Number(previous.attendees) || 1) + step) }));
 
     const handleSubmit = async (event) => {
         event.preventDefault();
@@ -253,19 +270,37 @@ export default function EventRegistrationForm({ events = [], fixedEvent = null, 
                     {form.event && (
                         <div>
                             <label htmlFor={`${idPrefix}_attendees`} className={labelClass}>Number of Attendees</label>
-                            <select
-                                id={`${idPrefix}_attendees`}
-                                name="attendees"
-                                value={form.attendees}
-                                onChange={handleChange}
-                                className={inputClass}
-                            >
-                                {Array.from({ length: 10 }, (_, index) => String(index + 1)).map((value) => (
-                                    <option key={value} value={value}>
-                                        {value} {value === "1" ? "Person" : "People"}
-                                    </option>
-                                ))}
-                            </select>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => stepAttendees(-1)}
+                                    disabled={submitting || Number(form.attendees) <= 1}
+                                    aria-label="Decrease attendees"
+                                    className={stepButtonClass}
+                                >
+                                    <FiMinus />
+                                </button>
+                                <input
+                                    id={`${idPrefix}_attendees`}
+                                    name="attendees"
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={form.attendees}
+                                    onChange={handleAttendeesType}
+                                    onBlur={() => stepAttendees(0)}
+                                    disabled={submitting}
+                                    className={`${inputClass} text-center font-semibold`}
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => stepAttendees(1)}
+                                    disabled={submitting || Number(form.attendees) >= MAX_ATTENDEES}
+                                    aria-label="Increase attendees"
+                                    className={stepButtonClass}
+                                >
+                                    <FiPlus />
+                                </button>
+                            </div>
                         </div>
                     )}
 

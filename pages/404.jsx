@@ -58,7 +58,7 @@ export default function NotFoundPage() {
 
             <Link
               href="/web/property/searchProperties"
-              className={`${buttonClass} border border-[var(--secondary-color)] bg-white text-[var(--secondary-color)] hover:bg-[var(--secondary-color)] hover:text-white`}
+              className={`${buttonClass} border border-[var(--secondary-color)] bg-[#fff] text-[var(--secondary-color)] hover:bg-[var(--secondary-color)] hover:text-white`}
             >
               <FiSearch className="text-lg" />
               Search Properties
