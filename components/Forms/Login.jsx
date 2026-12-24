@@ -20,6 +20,7 @@ import { loginUser } from "@/utils/fetchApi";
 import { useUser } from "../../context/UserContext";
 import { clearPostLoginRedirect, postLoginRedirect } from "../../utils/postLoginRedirect";
 
+// Admin / staff login page (/admin). Everyone else logs in with the popup (StickyLoginForm).
 export default function Login() {
   const router = useRouter();
   const { login } = useUser();
@@ -176,7 +177,7 @@ router.push(postLoginRedirect() || "/");
       <div className="w-full max-w-6xl overflow-hidden rounded-2xl bg-white shadow-[0_25px_70px_rgba(0,23,55,0.14)] grid grid-cols-1 lg:grid-cols-2">
 
         {/* =====================================================
-            LEFT SIDE - LOGIN
+            RIGHT SIDE (desktop) - LOGIN
         ====================================================== */}
 
         <div className="flex flex-col justify-center px-6 py-7 sm:px-8 sm:py-8 md:px-10 lg:px-12 xl:px-14">
@@ -211,14 +212,14 @@ router.push(postLoginRedirect() || "/");
                 fontFamily: "Montserrat, sans-serif",
               }}
             >
-              Your next property starts here.
+              Admin Login
             </h1>
 
             <p
               className="mt-2 text-sm sm:text-base"
               style={{ color: "#62748E" }}
             >
-              Sign in to your account and continue your property journey.
+              Sign in to manage properties, users, leads and website content.
             </p>
 
           </div>
@@ -462,31 +463,14 @@ router.push(postLoginRedirect() || "/");
               )}
             </button>
 
-            {/* Register */}
-
-            <p
-              className="pt-1 text-center text-sm"
-              style={{ color: "#62748E" }}
-            >
-              Don't have an account?{" "}
-
-              <Link
-                href="/signUp"
-                className="font-semibold no-underline hover:no-underline hover:opacity-80"
-                style={{ color: "#E87722" }}
-              >
-                Create an account
-              </Link>
-            </p>
-
           </form>
         </div>
 
         {/* =====================================================
-            RIGHT SIDE - REAL ESTATE IMAGE
+            LEFT SIDE (desktop) - REAL ESTATE IMAGE
         ====================================================== */}
 
-        <div className="relative hidden overflow-hidden lg:block">
+        <div className="relative hidden overflow-hidden lg:order-first lg:block">
 
           {/* Background Image */}
 
@@ -509,7 +493,7 @@ router.push(postLoginRedirect() || "/");
           {/* Orange Accent */}
 
           <div
-            className="absolute left-0 top-0 h-full w-1"
+            className="absolute right-0 top-0 h-full w-1"
             style={{
               backgroundColor: "#E87722",
             }}
@@ -525,7 +509,7 @@ router.push(postLoginRedirect() || "/");
                 color: "#E87722",
               }}
             >
-              Premium Real Estate
+              Admin Panel
             </p>
 
             <h2
@@ -534,7 +518,7 @@ router.push(postLoginRedirect() || "/");
                 fontFamily: "Montserrat, sans-serif",
               }}
             >
-              Find a place
+              Manage Bhumi Manthan
 
               <span
                 className="block"
@@ -542,13 +526,12 @@ router.push(postLoginRedirect() || "/");
                   color: "#E87722",
                 }}
               >
-                you'll love to call home.
+                from one place.
               </span>
             </h2>
 
             <p className="mt-3 max-w-md text-sm leading-6 text-slate-200">
-              Discover beautiful properties in locations that match
-              your lifestyle and aspirations.
+              For administrators and authorised staff only.
             </p>
 
           </div>
